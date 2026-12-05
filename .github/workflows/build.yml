@@ -1,0 +1,69 @@
+name: Build LiteGram
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master, main, litegram ]
+    paths-ignore: [ '**.md' ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK parts (NDK, CMake, build-tools)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Put API ID / API HASH from secrets
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
+            echo "::error::Add APP_ID and APP_HASH in Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          python3 - <<'EOF'
+          import os, re
+          p = 'TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java'
+          s = open(p).read()
+          s = re.sub(r'public static int APP_ID = \d+;', 'public static int APP_ID = %d;' % int(os.environ['APP_ID'].strip()), s)
+          s = re.sub(r'public static String APP_HASH = "[^"]*";', 'public static String APP_HASH = "%s";' % os.environ['APP_HASH'].strip(), s)
+          open(p, 'w').write(s)
+          EOF
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK (arm64, release)
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp TMessagesProj_App/build/outputs/apk/afat/release/*.apk out/LiteGram-arm64.apk
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiteGram-arm64
+          path: out/LiteGram-arm64.apk
+          retention-days: 30

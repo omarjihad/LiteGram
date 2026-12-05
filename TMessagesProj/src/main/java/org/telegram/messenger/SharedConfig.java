@@ -1631,6 +1631,8 @@ public class SharedConfig {
     }
 
     public static int measureDevicePerformanceClass() {
+        // LiteGram: always use the lightest mode, whatever the device
+        if (true) return PERFORMANCE_CLASS_LOW;
         int androidVersion = Build.VERSION.SDK_INT;
         int cpuCount = ConnectionsManager.CPU_COUNT;
         int memoryClass = ((ActivityManager) ApplicationLoader.applicationContext.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryClass();

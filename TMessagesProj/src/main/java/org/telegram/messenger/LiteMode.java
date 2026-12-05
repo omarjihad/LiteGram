@@ -54,14 +54,7 @@ public class LiteMode {
     public static final int FLAG_AUTOPLAY_GIFS = 2048;
     public static final int FLAG_PARTICLES = 1 << 17;
 
-    public static int PRESET_LOW = (
-        FLAG_ANIMATED_EMOJI_CHAT_PREMIUM |
-        FLAG_ANIMATED_EMOJI_KEYBOARD_PREMIUM |
-        FLAG_ANIMATED_EMOJI_REACTIONS_PREMIUM |
-        FLAG_AUTOPLAY_GIFS |
-        FLAG_CHAT_THANOS |
-        FLAG_PARTICLES
-    ); // 198684
+    public static int PRESET_LOW = 0; // LiteGram: every animation/effect off by default
     public static int PRESET_MEDIUM = (
         FLAGS_ANIMATED_STICKERS |
         FLAG_ANIMATED_EMOJI_KEYBOARD_PREMIUM |
@@ -237,7 +230,7 @@ public class LiteMode {
             if ("settings_mask".equals(kv.key) && kv.value instanceof TLRPC.TL_jsonArray) {
                 ArrayList<TLRPC.JSONValue> array = ((TLRPC.TL_jsonArray) kv.value).value;
                 try {
-                    PRESET_LOW = (int) ((TLRPC.TL_jsonNumber) array.get(0)).value;
+                    // LiteGram: keep our own PRESET_LOW (all off), ignore the server value
                     PRESET_MEDIUM = (int) ((TLRPC.TL_jsonNumber) array.get(1)).value;
                     PRESET_HIGH = (int) ((TLRPC.TL_jsonNumber) array.get(2)).value;
                 } catch (Exception e) {
