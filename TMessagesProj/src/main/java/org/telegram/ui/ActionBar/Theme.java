@@ -1512,6 +1512,18 @@ public class Theme {
                 themeAccents.add(themeAccent);
             }
             accentBaseColor = themeAccentsMap.get(0).accentColor;
+            // LiteGram: same layout as Telegram, only the default accent of the dark themes
+            // is tinted to the LiteGram teal (buttons, tabs, badges, links, my bubbles)
+            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+                ThemeAccent home = themeAccentsMap.get(0);
+                if (home != null) {
+                    home.accentColor = 0xFF1DB9A0;
+                    home.myMessagesAccentColor = 0xFF17A38C;
+                    home.myMessagesGradientAccentColor1 = 0xFF138F93;
+                    home.myMessagesGradientAccentColor2 = 0xFF127C9A;
+                    home.myMessagesGradientAccentColor3 = 0xFF15698F;
+                }
+            }
         }
 
         @UiThread
