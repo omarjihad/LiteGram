@@ -75,6 +75,9 @@ public class RestrictedLanguagesSelectActivity extends BaseFragment implements N
     private static HashSet<String> restrictedLanguages;
 
     public static HashSet<String> getRestrictedLanguages() {
+        if (org.telegram.messenger.LiteGramConfig.translateAll()) {
+            return new HashSet<>(); // LiteGram: translate from every language
+        }
         if (!gotRestrictedLanguages) {
             Set<String> set = MessagesController.getGlobalMainSettings().getStringSet("translate_button_restricted_languages", null);
             restrictedLanguages = set == null ? null : new HashSet<>(set);

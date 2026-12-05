@@ -50,6 +50,24 @@ public class LiteGramSettingsActivity extends BaseFragment {
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
+        header(context, "🔔 الإشعارات");
+        TextCheckCell notif = new TextCheckCell(context);
+        notif.setBackground(Theme.getSelectorDrawable(true));
+        notif.setTextAndValueAndCheck("تفعيل الإشعارات", "الخاص كله مفتوح، والكروبات والقنوات مقفولة لحد ما تفتحها بنفسك", LiteGramConfig.notificationsEnabled(), true, false);
+        notif.setOnClickListener(v -> {
+            boolean value = !LiteGramConfig.notificationsEnabled();
+            if (value) {
+                boolean first = !LiteGramConfig.get("notif_setup_done", false);
+                org.telegram.messenger.LiteGramTools.enableNotifications(getParentActivity(), first);
+                LiteGramConfig.set("notif_setup_done", true);
+            } else {
+                org.telegram.messenger.LiteGramTools.disableNotifications();
+            }
+            notif.setChecked(value);
+        });
+        list.addView(notif, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        info(context, "تفتح إشعارات قناة أو كروب من داخلها: اضغط على اسمها فوق ← الإشعارات. يطلع إشعار صغير ثابت «متصل» حتى يبقى التطبيق يستلم الرسائل بالخلفية.");
+
         header(context, "👻 الوضع الشبح");
         TextCheckCell ghost = toggle(context, "تفعيل الوضع الشبح", "زر التشغيل الرئيسي", "ghost", false, true);
         ghostRead = toggle(context, "إخفاء القراءة", "ما يبين إنك شفت الرسالة لحد ما ترد", "ghost_read", true, true);
@@ -77,6 +95,7 @@ public class LiteGramSettingsActivity extends BaseFragment {
         toggle(context, "حفظ الرسائل المحذوفة", "تضل عندك وعليها 🗑️ حتى لو ما شفتها", "keep_deleted", true, true);
         toggle(context, "الحفظ من القنوات المقيدة", "نسخ وحفظ وتصوير الشاشة بالقنوات اللي تمنعها", "save_restricted", true, true);
         toggle(context, "ترجمة مجانية", "ترجمة الرسائل والمحادثات بدون Premium", "free_translate", true, true);
+        toggle(context, "الترجمة من كل اللغات", "زر الترجمة يطلع لأي لغة، حتى العربي", "translate_all", true, true);
         toggle(context, "سجل التعديلات", "تحفظ النص القبلي إذا أحد عدّل رسالته", "edit_history", true, true);
         toggle(context, "حفظ الصور والفيديوهات الذاتية", "تنحفظ بالمعرض والمحفوظات أول ما تفتحها", "save_view_once", true, true);
         toggle(context, "تحميل الستوري", "زر حفظ بالمعرض بقائمة أي ستوري", "story_download", true, false);
@@ -84,7 +103,7 @@ public class LiteGramSettingsActivity extends BaseFragment {
 
         header(context, "⚡ أخرى");
         toggle(context, "عرض الـ ID", "يطلع ID الحساب أو الكروب أو القناة بصفحة المعلومات", "show_ids", true, true);
-        toggle(context, "التحميل السريع", "قطع أكبر واتصالات أكثر بنفس الوقت", "fast_download", true, true);
+        toggle(context, "التحميل والرفع السريع", "قطع أكبر واتصالات أكثر، وتطلع السرعة بالثانية", "fast_download", true, true);
         toggle(context, "إخفاء المزعجات", "تنبيهات الهدايا وأعياد الميلاد، القنوات المقترحة، أزرار Premium", "hide_annoyances", true, true);
         toggle(context, "حسابات أكثر", "لحد 10 حسابات بدل 3", "more_accounts", true, false);
 

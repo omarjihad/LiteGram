@@ -47,6 +47,8 @@ public class LiteGramConfig {
     public static boolean storyDownload() { return get("story_download", true); }
     public static boolean moreAccounts() { return get("more_accounts", true); }
     public static boolean autoUpdate() { return get("auto_update", true); }
+    public static boolean translateAll() { return get("translate_all", true); }
+    public static boolean notificationsEnabled() { return get("notif_enabled", false); }
 
     // ---- edit history ----
     public static synchronized void recordEdit(int account, TLRPC.Message oldMessage, TLRPC.Message newMessage) {

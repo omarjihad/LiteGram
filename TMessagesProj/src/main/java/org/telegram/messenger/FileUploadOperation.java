@@ -336,9 +336,13 @@ public class FileUploadOperation {
                     }
                     uploadChunkSize = chunkSize;
                 }
+                if (LiteGramConfig.fastDownload() && !slowNetwork && !isEncrypted) {
+                    // LiteGram fast upload: biggest part the server accepts
+                    uploadChunkSize = Math.max(uploadChunkSize, 512);
+                }
                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
                 // TDLib uploads premium files over 8 sessions.
-                uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
+                uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() || LiteGramConfig.fastDownload() && !slowNetwork ? ConnectionsManager.UploadConnectionsCountPremium : 4;
 
                 if (isEncrypted) {
                     freeRequestIvs = new ArrayList<>(maxRequestsCount);

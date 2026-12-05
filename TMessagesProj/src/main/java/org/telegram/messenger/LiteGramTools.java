@@ -176,6 +176,63 @@ public class LiteGramTools {
         });
     }
 
+    // ------------------------------------------------------------------ notifications
+
+    /**
+     * One tap setup: live connection service, private chats on, every group and channel muted
+     * (the user unmutes the ones he wants from the chat itself), permission + battery whitelist.
+     */
+    public static void enableNotifications(Activity activity, boolean muteGroupsAndChannels) {
+        LiteGramConfig.set("notif_enabled", true);
+        MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", true).apply();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+            MessagesController.getMainSettings(a).edit()
+                    .putBoolean("keepAliveService", true)
+                    .putBoolean("backgroundConnection", true)
+                    .apply();
+            NotificationsController nc = NotificationsController.getInstance(a);
+            nc.setGlobalNotificationsEnabled(NotificationsController.TYPE_PRIVATE, 0);
+            if (muteGroupsAndChannels) {
+                nc.setGlobalNotificationsEnabled(NotificationsController.TYPE_GROUP, Integer.MAX_VALUE);
+                nc.setGlobalNotificationsEnabled(NotificationsController.TYPE_CHANNEL, Integer.MAX_VALUE);
+            }
+        }
+        ApplicationLoader.startPushService();
+        if (activity == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7301);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) activity.getSystemService(android.content.Context.POWER_SERVICE);
+            if (Build.VERSION.SDK_INT >= 23 && pm != null && !pm.isIgnoringBatteryOptimizations(activity.getPackageName())) {
+                Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        toast("الإشعارات اشتغلت ✅ الخاص مفتوح، والكروبات والقنوات مقفولة");
+    }
+
+    public static void disableNotifications() {
+        LiteGramConfig.set("notif_enabled", false);
+        MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", false).apply();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+            MessagesController.getMainSettings(a).edit()
+                    .putBoolean("keepAliveService", false)
+                    .putBoolean("backgroundConnection", false)
+                    .apply();
+        }
+        ApplicationLoader.startPushService();
+        toast("انطفت الإشعارات");
+    }
+
     // ------------------------------------------------------------------ updates
 
     private static final String RELEASES = "https://api.github.com/repos/omarjihad/LiteGram/releases/latest";

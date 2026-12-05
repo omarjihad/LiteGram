@@ -143,6 +143,7 @@ import androidx.viewpager.widget.ViewPager;
 import com.google.zxing.common.detector.MathUtils;
 
 import org.telegram.PhoneFormat.PhoneFormat;
+import org.telegram.messenger.LiteGramChannelCopier;
 import org.telegram.messenger.LiteGramTools;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
@@ -1716,6 +1717,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int view_as_topics = 59;
 
     private final static int search = 40;
+    private final static int lite_first_message = 9100;
+    private final static int lite_copy_channel = 9101;
 
     private final static int topic_close = 60;
     private final static int open_forum = 61;
@@ -4075,6 +4078,18 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/help", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == bot_settings) {
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                } else if (id == lite_first_message) {
+                    jumpToDate(1);
+                } else if (id == lite_copy_channel) {
+                    if (getParentActivity() != null && currentChat != null) {
+                        final TLRPC.Chat srcChat = currentChat;
+                        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                            .setTitle("نسخ القناة")
+                            .setMessage("راح تنسوي قناة خاصة بنفس الاسم والصورة وكل المنشورات، وتنحط بمجلد «المنسوخات». إذا القناة بيها منشورات هواية النسخ ياخذ وقت. تكمل؟")
+                            .setPositiveButton("نسخ", (d, w) -> LiteGramChannelCopier.copy(currentAccount, -srcChat.id))
+                            .setNegativeButton("إلغاء", null)
+                            .show();
+                    }
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -4484,6 +4499,10 @@ public class ChatActivity extends BaseFragment implements
 
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
+            }
+            headerItem.lazilyAddSubItem(lite_first_message, R.drawable.msg_go_up, "الانتقال لأول رسالة");
+            if (ChatObject.isChannelAndNotMegaGroup(currentChat)) {
+                headerItem.lazilyAddSubItem(lite_copy_channel, R.drawable.msg_copy, "نسخ القناة");
             }
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));

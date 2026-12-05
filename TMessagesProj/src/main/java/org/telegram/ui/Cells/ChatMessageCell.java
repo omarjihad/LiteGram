@@ -128,6 +128,7 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LiteGramConfig;
+import org.telegram.messenger.LiteGramSpeed;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
@@ -15620,6 +15621,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 str = String.format("%s / %s", AndroidUtilities.formatFileSize(loadedSize), totalStr);
             }
+        }
+        String liteSpeed = LiteGramSpeed.format(currentMessageObject, loadedSize, totalSize);
+        if (liteSpeed != null) {
+            str = str + "  •  " + liteSpeed;
         }
         w = (int) Math.ceil(Theme.chat_infoPaint.measureText(str));
         if (fullWidth && w > backgroundWidth - dp(48)) {
