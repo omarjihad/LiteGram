@@ -4784,6 +4784,12 @@ public class LocaleController {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 
+        // LiteGram: branding strings must not be replaced by cloud translations
+        final String branded = liteGramBranding(key, stringRes);
+        if (branded != null) {
+            return branded;
+        }
+
         if (BuildVars.USE_CLOUD_STRINGS) {
             value = localizationExternal.getByResNameOrResId(context, key, stringRes);
             if (value != null) {
@@ -4805,6 +4811,20 @@ public class LocaleController {
         return localizationInternal.getByResName(fallback);
     }
 
+
+    private static String liteGramBranding(String key, int stringRes) {
+        if (stringRes == R.string.AppName || "AppName".equals(key)
+                || stringRes == R.string.NotificationHiddenName || "NotificationHiddenName".equals(key)) {
+            return "LiteGram";
+        }
+        if (stringRes == R.string.AppNameBeta || "AppNameBeta".equals(key)) {
+            return "LiteGram Beta";
+        }
+        if (stringRes == R.string.TelegramVersion || "TelegramVersion".equals(key)) {
+            return "LiteGram %1$s\nbased on Telegram for Android";
+        }
+        return null;
+    }
 
     /* */
 
