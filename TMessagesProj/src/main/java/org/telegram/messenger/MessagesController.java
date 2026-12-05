@@ -4589,6 +4589,21 @@ public class MessagesController extends BaseController implements NotificationCe
         return isChatNoForwards(getChat(chatId));
     }
 
+    /** LiteGram: the real server restriction, ignoring the "save restricted" switch. */
+    public boolean isPeerNoForwardsRaw(long dialogId) {
+        if (dialogId > 0) {
+            TLRPC.UserFull uf = getUserFull(dialogId);
+            return uf != null && (uf.noforwards_peer_enabled || uf.noforwards_my_enabled);
+        }
+        TLRPC.Chat chat = getChat(-dialogId);
+        if (chat == null) return false;
+        if (chat.migrated_to != null) {
+            TLRPC.Chat migratedTo = getChat(chat.migrated_to.channel_id);
+            if (migratedTo != null) return migratedTo.noforwards;
+        }
+        return chat.noforwards;
+    }
+
     public boolean isPeerNoForwards(long dialogId) {
         return dialogId > 0 ? isUserNoForwards(dialogId) : isChatNoForwards(-dialogId);
     }
@@ -12517,6 +12532,9 @@ public class MessagesController extends BaseController implements NotificationCe
         long dialogId = messageObject.getDialogId();
         getMessagesStorage().markMessagesContentAsRead(dialogId, arrayList, 0, 0);
         getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, dialogId, arrayList);
+        if (LiteGramConfig.hideVoiceListened() && (messageObject.isVoice() || messageObject.isRoundVideo()) && !messageObject.needDrawBluredPreview()) {
+            return;
+        }
         if (messageObject.getId() < 0) {
             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
         } else {
@@ -22131,13 +22149,16 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private HashMap<Long, ChannelRecommendations> cachedChannelRecommendations;
     public ChannelRecommendations getCachedChannelRecommendations(long dialogId) {
-        if (cachedChannelRecommendations == null) {
+        if (cachedChannelRecommendations == null || LiteGramConfig.hideAnnoyances()) {
             return null;
         }
         return cachedChannelRecommendations.get(dialogId);
     }
 
     public ChannelRecommendations getChannelRecommendations(long dialogId) {
+        if (LiteGramConfig.hideAnnoyances()) {
+            return null;
+        }
         if (cachedChannelRecommendations == null) {
             cachedChannelRecommendations = new HashMap<>();
         }

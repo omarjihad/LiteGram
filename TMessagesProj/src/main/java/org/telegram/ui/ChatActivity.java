@@ -143,6 +143,7 @@ import androidx.viewpager.widget.ViewPager;
 import com.google.zxing.common.detector.MathUtils;
 
 import org.telegram.PhoneFormat.PhoneFormat;
+import org.telegram.messenger.LiteGramTools;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AppGlobalConfig;
@@ -1250,6 +1251,9 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_DELETE = 1;
     public final static int OPTION_FORWARD = 2;
     public final static int OPTION_COPY = 3;
+    private final static int OPTION_LITE_SAVE = 9001;
+    private final static int OPTION_LITE_DATE = 9002;
+    private final static int OPTION_LITE_EDITS = 9003;
     public final static int OPTION_SAVE_TO_GALLERY = 4;
     public final static int OPTION_APPLY_LOCALIZATION_OR_THEME = 5;
     public final static int OPTION_SHARE = 6;
@@ -32623,6 +32627,19 @@ public class ChatActivity extends BaseFragment implements
                 icons.add(R.drawable.msg_calendar2);
             }
 
+            if (selectedObject != null && selectedObject.messageOwner != null && !selectedObject.scheduled && selectedObject.getId() > 0) {
+                items.add("حفظ");
+                options.add(OPTION_LITE_SAVE);
+                icons.add(R.drawable.msg_saved);
+                items.add("التاريخ الكامل");
+                options.add(OPTION_LITE_DATE);
+                icons.add(R.drawable.msg_calendar2);
+                if (LiteGramTools.hasEdits(selectedObject)) {
+                    items.add("سجل التعديلات");
+                    options.add(OPTION_LITE_EDITS);
+                    icons.add(R.drawable.msg_edit);
+                }
+            }
             if (options.isEmpty() && optionsView == null) {
                 return false;
             }
@@ -35018,6 +35035,18 @@ public class ChatActivity extends BaseFragment implements
                 DialogsActivity fragment = new DialogsActivity(args);
                 fragment.setDelegate(this);
                 presentFragment(fragment);
+                break;
+            }
+            case OPTION_LITE_SAVE: {
+                LiteGramTools.saveToSaved(currentAccount, selectedObject);
+                break;
+            }
+            case OPTION_LITE_DATE: {
+                LiteGramTools.showFullDate(getParentActivity(), selectedObject);
+                break;
+            }
+            case OPTION_LITE_EDITS: {
+                LiteGramTools.showEdits(getParentActivity(), selectedObject);
                 break;
             }
             case OPTION_COPY: {

@@ -3,6 +3,8 @@ package org.telegram.messenger;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.telegram.tgnet.TLRPC;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -37,6 +39,45 @@ public class LiteGramConfig {
     public static boolean freeTranslate() { return get("free_translate", true); }
     public static boolean showIds() { return get("show_ids", true); }
     public static boolean fastDownload() { return get("fast_download", true); }
+    public static boolean hideStoryViews() { return get("ghost_story", true) && ghostMode(); }
+    public static boolean hideVoiceListened() { return get("ghost_voice", true) && ghostMode(); }
+    public static boolean editHistory() { return get("edit_history", true); }
+    public static boolean saveViewOnce() { return get("save_view_once", true); }
+    public static boolean hideAnnoyances() { return get("hide_annoyances", true); }
+    public static boolean storyDownload() { return get("story_download", true); }
+    public static boolean moreAccounts() { return get("more_accounts", true); }
+    public static boolean autoUpdate() { return get("auto_update", true); }
+
+    // ---- edit history ----
+    public static synchronized void recordEdit(int account, TLRPC.Message oldMessage, TLRPC.Message newMessage) {
+        if (!editHistory() || oldMessage == null || newMessage == null || oldMessage.message == null) return;
+        if (oldMessage.message.equals(newMessage.message)) return;
+        long dialogKey = oldMessage.peer_id != null && oldMessage.peer_id.channel_id != 0 ? -oldMessage.peer_id.channel_id : 0;
+        String key = "e:" + k(account, dialogKey, oldMessage.id);
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(prefs().getString(key, "[]"));
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("t", oldMessage.message);
+            o.put("d", oldMessage.edit_date != 0 ? oldMessage.edit_date : oldMessage.date);
+            arr.put(o);
+            prefs().edit().putString(key, arr.toString()).apply();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    public static synchronized org.json.JSONArray getEdits(MessageObject m) {
+        if (m == null || m.messageOwner == null) return null;
+        long dialogKey = m.messageOwner.peer_id != null && m.messageOwner.peer_id.channel_id != 0 ? -m.messageOwner.peer_id.channel_id : 0;
+        String v = prefs().getString("e:" + k(m.currentAccount, dialogKey, m.getId()), null);
+        if (v == null) return null;
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(v);
+            return arr.length() > 0 ? arr : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     // ---- deleted messages store ----
     // key: account:dialogKey:id  (dialogKey = 0 for private chats & basic groups, -channelId for channels)

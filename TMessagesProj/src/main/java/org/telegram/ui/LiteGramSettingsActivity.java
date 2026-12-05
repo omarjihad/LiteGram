@@ -22,7 +22,7 @@ import org.telegram.ui.Components.LayoutHelper;
 public class LiteGramSettingsActivity extends BaseFragment {
 
     private LinearLayout list;
-    private TextCheckCell ghostRead, ghostTyping, ghostOnline;
+    private TextCheckCell ghostRead, ghostTyping, ghostOnline, ghostStory, ghostVoice;
 
     @Override
     public View createView(Context context) {
@@ -49,7 +49,9 @@ public class LiteGramSettingsActivity extends BaseFragment {
         TextCheckCell ghost = toggle(context, "تفعيل الوضع الشبح", "زر التشغيل الرئيسي", "ghost", false, true);
         ghostRead = toggle(context, "إخفاء القراءة", "ما يبين إنك شفت الرسالة لحد ما ترد", "ghost_read", true, true);
         ghostTyping = toggle(context, "إخفاء «يكتب الآن»", null, "ghost_typing", true, true);
-        ghostOnline = toggle(context, "إخفاء متصل الآن", "تبين غير متصل حتى وانت فاتح التطبيق", "ghost_online", false, false);
+        ghostOnline = toggle(context, "إخفاء متصل الآن", "تبين غير متصل حتى وانت فاتح التطبيق", "ghost_online", false, true);
+        ghostStory = toggle(context, "إخفاء مشاهدة الستوري", "تشوف الستوري وما يطلع اسمك بالمشاهدين", "ghost_story", true, true);
+        ghostVoice = toggle(context, "إخفاء الاستماع للبصمات", "ما يطلع للمرسل إنك سمعت البصمة", "ghost_voice", true, false);
         info(context, "بالخاص والكروبات: ما يطلع للطرف الثاني إنك قريت رسائله. أول ما ترسل رسالة بالمحادثة تنحسب مقروءة طبيعي.");
         ghost.setOnClickListener(v -> {
             boolean value = !LiteGramConfig.ghostMode();
@@ -69,12 +71,26 @@ public class LiteGramSettingsActivity extends BaseFragment {
         header(context, "💬 الرسائل");
         toggle(context, "حفظ الرسائل المحذوفة", "تضل عندك وعليها 🗑️ حتى لو ما شفتها", "keep_deleted", true, true);
         toggle(context, "الحفظ من القنوات المقيدة", "نسخ وحفظ وتصوير الشاشة بالقنوات اللي تمنعها", "save_restricted", true, true);
-        toggle(context, "ترجمة مجانية", "ترجمة الرسائل والمحادثات بدون Premium", "free_translate", true, false);
+        toggle(context, "ترجمة مجانية", "ترجمة الرسائل والمحادثات بدون Premium", "free_translate", true, true);
+        toggle(context, "سجل التعديلات", "تحفظ النص القبلي إذا أحد عدّل رسالته", "edit_history", true, true);
+        toggle(context, "حفظ الصور والفيديوهات الذاتية", "تنحفظ بالمعرض والمحفوظات أول ما تفتحها", "save_view_once", true, true);
+        toggle(context, "تحميل الستوري", "زر حفظ بالمعرض بقائمة أي ستوري", "story_download", true, false);
         info(context, "التحويل من القنوات المقيدة يبقى ممنوع من سيرفرات تيليجرام نفسها، بس الحفظ والنسخ يشتغلن.");
 
         header(context, "⚡ أخرى");
         toggle(context, "عرض الـ ID", "يطلع ID الحساب أو الكروب أو القناة بصفحة المعلومات", "show_ids", true, true);
-        toggle(context, "التحميل السريع", "قطع أكبر واتصالات أكثر بنفس الوقت", "fast_download", true, false);
+        toggle(context, "التحميل السريع", "قطع أكبر واتصالات أكثر بنفس الوقت", "fast_download", true, true);
+        toggle(context, "إخفاء المزعجات", "تنبيهات الهدايا وأعياد الميلاد، القنوات المقترحة، أزرار Premium", "hide_annoyances", true, true);
+        toggle(context, "حسابات أكثر", "لحد 10 حسابات بدل 3", "more_accounts", true, false);
+
+        header(context, "🔄 التحديثات");
+        toggle(context, "التحقق التلقائي من التحديثات", "يطلعلك تنبيه أول ما تنزل نسخة جديدة", "auto_update", true, true);
+        TextCheckCell check = new TextCheckCell(context);
+        check.setBackground(Theme.getSelectorDrawable(true));
+        check.setTextAndValueAndCheck("التحقق من التحديثات هسه", "النسخة الحالية: " + org.telegram.messenger.BuildVars.LITEGRAM_BUILD, false, true, false);
+        check.getCheckBox().setVisibility(View.GONE);
+        check.setOnClickListener(v -> org.telegram.messenger.LiteGramTools.checkForUpdate(getParentActivity(), true));
+        list.addView(check, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         info(context, "LiteGram — مبني على Telegram for Android");
 
         fragmentView = root;
@@ -83,7 +99,7 @@ public class LiteGramSettingsActivity extends BaseFragment {
 
     private void updateGhostChildren() {
         boolean on = LiteGramConfig.ghostMode();
-        for (TextCheckCell c : new TextCheckCell[]{ghostRead, ghostTyping, ghostOnline}) {
+        for (TextCheckCell c : new TextCheckCell[]{ghostRead, ghostTyping, ghostOnline, ghostStory, ghostVoice}) {
             if (c != null) {
                 c.setEnabled(on, null);
                 c.setAlpha(on ? 1f : 0.5f);
