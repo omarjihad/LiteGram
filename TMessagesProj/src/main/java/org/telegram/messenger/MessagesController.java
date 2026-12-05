@@ -15472,6 +15472,29 @@ public class MessagesController extends BaseController implements NotificationCe
         if (dialog == null || dialog.pinned == pin) {
             return dialog != null;
         }
+        // LiteGram: pins over Telegram's limit are kept on this device only
+        if (LiteGramConfig.unlimitedPins() && dialog.folder_id == 0 && taskId != -1) {
+            boolean isLocal = LiteGramConfig.isLocalPin(currentAccount, dialogId);
+            boolean useLocal = false;
+            if (pin) {
+                int serverPinned = 0;
+                for (TLRPC.Dialog d : getDialogs(0)) {
+                    if (d.pinned && !(d instanceof TLRPC.TL_dialogFolder) && !LiteGramConfig.isLocalPin(currentAccount, d.id)) serverPinned++;
+                }
+                int limit = getUserConfig().isPremium() ? config.maxPinnedDialogsCountPremium.get() : config.maxPinnedDialogsCountDefault.get();
+                useLocal = serverPinned >= limit;
+            } else {
+                useLocal = isLocal;
+            }
+            if (useLocal) {
+                LiteGramConfig.setLocalPin(currentAccount, dialogId, pin);
+                dialog.pinned = pin;
+                dialog.pinnedNum = pin ? -1 - LiteGramConfig.localPinIndex(currentAccount, dialogId) : 0;
+                sortDialogs(null);
+                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                return true;
+            }
+        }
         int folderId = dialog.folder_id;
         ArrayList<TLRPC.Dialog> dialogs = getDialogs(folderId);
         dialog.pinned = pin;
@@ -20636,6 +20659,15 @@ public class MessagesController extends BaseController implements NotificationCe
     public void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict) {
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
             return;
+        }
+        if (LiteGramConfig.unlimitedPins()) {
+            for (long did : LiteGramConfig.localPins(currentAccount)) {
+                TLRPC.Dialog d = dialogs_dict.get(did);
+                if (d != null && d.folder_id == 0) {
+                    d.pinned = true;
+                    d.pinnedNum = -1 - LiteGramConfig.localPinIndex(currentAccount, did);
+                }
+            }
         }
         dialogsServerOnly.clear();
         dialogsCanAddUsers.clear();

@@ -615,6 +615,7 @@ public class FileUploadOperation {
                     return;
                 }
                 uploadedBytesCount += currentRequestBytes;
+                LiteGramSpeed.addUp(currentRequestBytes);
                 long size;
                 if (estimatedSize != 0) {
                     size = Math.max(availableSize, estimatedSize);

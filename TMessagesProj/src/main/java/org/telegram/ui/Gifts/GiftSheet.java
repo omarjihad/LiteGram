@@ -2034,6 +2034,13 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     priceView.setText(getString(gift.sold_out ? R.string.Gift2AuctionPriceView : R.string.Gift2AuctionPriceJoin));
                 } else {
                     priceView.setText(StarsIntroActivity.replaceStarsWithPlain("XTR " + LocaleController.formatNumber(stars, ',') + (plus ? "+" : ""), .71f));
+                    if (allowResaleInGifts && gift.availability_resale > 0 && stars > 0) {
+                        // LiteGram: floor price of the collectible in dollars and GRAM
+                        CharSequence usd = org.telegram.messenger.LiteGramTools.starsToMoney(currentAccount, stars);
+                        if (usd != null) {
+                            priceView.setText(android.text.TextUtils.concat(priceView.getText(), "  ", usd));
+                        }
+                    }
                 }
 
                 goldPriceStyle = 1;

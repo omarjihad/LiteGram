@@ -6921,6 +6921,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         LiteGramTicker.getInstance().stop();
+        if (LiteGramTools.foregroundActivity == this) LiteGramTools.foregroundActivity = null;
         isResumed = false;
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
@@ -7239,7 +7240,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onResume() {
         super.onResume();
         LiteGramTicker.getInstance().start();
+        LiteGramTools.foregroundActivity = this;
+        LiteGramTools.startUpdateLoop();
         LiteGramTools.checkForUpdate(this, false);
+        LiteGramTools.migrateNotifications();
+        org.telegram.messenger.LiteGramProxy.onAppStart();
         org.telegram.messenger.LiteGramCrash.showIfCrashed(this);
         LiteGramTicker.getInstance().bringToFront();
         WidgetMedia.onAppPaused(false);

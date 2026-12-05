@@ -44,6 +44,15 @@ public class LiteGramTranslate {
         return 0;
     }
 
+    public static String translateText(String text, String to) {
+        try {
+            return translate(text, to);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
     private static String translate(String text, String to) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl="
                 + URLEncoder.encode(to, "UTF-8")).openConnection();

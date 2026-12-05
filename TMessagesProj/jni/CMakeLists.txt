@@ -328,3 +328,6 @@ target_link_libraries(${NATIVE_LIB}
 
 include(AndroidNdkModules)
 android_ndk_import_module_cpufeatures()
+
+# LiteGram voice-to-text
+add_subdirectory(litewhisper)

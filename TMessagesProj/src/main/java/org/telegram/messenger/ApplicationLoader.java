@@ -297,6 +297,10 @@ public class ApplicationLoader extends Application {
 
         }
         LiteGramCrash.install(applicationContext != null ? applicationContext : this);
+        try {
+            LiteGramFonts.apply();
+        } catch (Throwable ignore) {
+        }
 
         super.onCreate();
 

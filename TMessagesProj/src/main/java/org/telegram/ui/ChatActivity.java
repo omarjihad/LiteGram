@@ -1255,6 +1255,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int OPTION_LITE_SAVE = 9001;
     private final static int OPTION_LITE_DATE = 9002;
     private final static int OPTION_LITE_EDITS = 9003;
+    private final static int OPTION_LITE_OCR = 9004;
+    private final static int OPTION_LITE_STT = 9005;
     public final static int OPTION_SAVE_TO_GALLERY = 4;
     public final static int OPTION_APPLY_LOCALIZATION_OR_THEME = 5;
     public final static int OPTION_SHARE = 6;
@@ -1719,6 +1721,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int search = 40;
     private final static int lite_first_message = 9100;
     private final static int lite_copy_channel = 9101;
+    private final static int lite_delete_mine = 9102;
 
     private final static int topic_close = 60;
     private final static int open_forum = 61;
@@ -4080,6 +4083,17 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == lite_first_message) {
                     jumpToDate(1);
+                } else if (id == lite_delete_mine) {
+                    if (getParentActivity() != null) {
+                        final long did = getDialogId();
+                        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                            .setTitle("حذف كل رسائلي")
+                            .setMessage("راح تنمسح كل الرسائل اللي انت دازها بهاي المحادثة عند الكل، وما ترجع. متأكد؟")
+                            .setPositiveButton("احذف", (d, w) -> LiteGramTools.deleteAllMine(currentAccount, did))
+                            .setNegativeButton("إلغاء", null)
+                            .makeRed(AlertDialog.BUTTON_POSITIVE)
+                            .show();
+                    }
                 } else if (id == lite_copy_channel) {
                     if (getParentActivity() != null && currentChat != null) {
                         final TLRPC.Chat srcChat = currentChat;
@@ -4504,6 +4518,7 @@ public class ChatActivity extends BaseFragment implements
             if (ChatObject.isChannelAndNotMegaGroup(currentChat)) {
                 headerItem.lazilyAddSubItem(lite_copy_channel, R.drawable.msg_copy, "نسخ القناة");
             }
+            headerItem.lazilyAddSubItem(lite_delete_mine, R.drawable.msg_delete, "حذف كل رسائلي");
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));
                 headerItem.lazilyAddSubItem(boost_group, drawable, LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.BoostingBoostChannelMenu : R.string.BoostingBoostGroupMenu));
@@ -32658,6 +32673,16 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_LITE_EDITS);
                     icons.add(R.drawable.msg_edit);
                 }
+                if (selectedObject.isPhoto()) {
+                    items.add("نسخ النص من الصورة");
+                    options.add(OPTION_LITE_OCR);
+                    icons.add(R.drawable.msg_copy);
+                }
+                if (selectedObject.isVoice() || selectedObject.isRoundVideo()) {
+                    items.add("تحويل البصمة لنص");
+                    options.add(OPTION_LITE_STT);
+                    icons.add(R.drawable.msg_translate);
+                }
             }
             if (options.isEmpty() && optionsView == null) {
                 return false;
@@ -35066,6 +35091,14 @@ public class ChatActivity extends BaseFragment implements
             }
             case OPTION_LITE_EDITS: {
                 LiteGramTools.showEdits(getParentActivity(), selectedObject);
+                break;
+            }
+            case OPTION_LITE_OCR: {
+                LiteGramTools.copyTextFromImage(getParentActivity(), currentAccount, selectedObject);
+                break;
+            }
+            case OPTION_LITE_STT: {
+                org.telegram.messenger.LiteGramWhisper.transcribe(getParentActivity(), currentAccount, selectedObject);
                 break;
             }
             case OPTION_COPY: {

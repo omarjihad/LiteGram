@@ -7715,6 +7715,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             ;*/
         }
 
+        if (messageEditText != null && messageEditText.length() > 0) {
+            options.add(R.drawable.msg_translate, "ترجمة قبل الإرسال", () -> {
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismiss(false);
+                    messageSendPreview = null;
+                }
+                org.telegram.messenger.LiteGramTools.translateOutgoing(parentActivity, getFieldText(), t -> setFieldText(t));
+            });
+        }
         if (sendWithoutSoundButtonValue) {
             options.add(R.drawable.input_notify_off, getString(R.string.SendWithoutSound), () -> {
                 sentFromPreview = System.currentTimeMillis();

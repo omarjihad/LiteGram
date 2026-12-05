@@ -1282,6 +1282,13 @@ public class NotificationsController extends BaseController implements Notificat
                     int notifyOverride = getNotifyOverride(preferences, dialogId, topicId);
                     if (notifyOverride == -1) {
                         value = isGlobalNotificationsEnabled(dialogId, isChannel, messageObject.isReactionPush, messageObject.isStoryReactionPush);
+                        if (value && LiteGramConfig.notificationsEnabled() && dialogId > 0) {
+                            // LiteGram: bots stay muted unless the user turned them on himself
+                            TLRPC.User liteUser = getMessagesController().getUser(dialogId);
+                            if (liteUser != null && liteUser.bot) {
+                                value = false;
+                            }
+                        }
                         if (BuildVars.LOGS_ENABLED) {
                             FileLog.d("NotificationsController: process new messages, isGlobalNotificationsEnabled("+dialogId+", "+isChannel+", "+messageObject.isReactionPush+", "+messageObject.isStoryReactionPush+") = " + value);
                         }

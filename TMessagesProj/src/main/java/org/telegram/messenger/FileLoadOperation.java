@@ -1893,6 +1893,7 @@ public class FileLoadOperation {
                     return false;
                 }
                 int currentBytesSize = bytes.limit();
+                LiteGramSpeed.addDown(currentBytesSize);
                 if (isCdn) {
                     long cdnCheckPart = requestInfo.offset / cdnChunkCheckSize;
                     long fileOffset = cdnCheckPart * cdnChunkCheckSize;

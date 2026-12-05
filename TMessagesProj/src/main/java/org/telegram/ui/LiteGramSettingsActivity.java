@@ -68,6 +68,27 @@ public class LiteGramSettingsActivity extends BaseFragment {
         list.addView(notif, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         info(context, "تفتح إشعارات قناة أو كروب من داخلها: اضغط على اسمها فوق ← الإشعارات. يطلع إشعار صغير ثابت «متصل» حتى يبقى التطبيق يستلم الرسائل بالخلفية.");
 
+        header(context, "🌐 البروكسي الذكي");
+        TextCheckCell proxy = new TextCheckCell(context);
+        proxy.setBackground(Theme.getSelectorDrawable(true));
+        proxy.setTextAndValueAndCheck("تفعيل البروكسي الذكي", "يختار أسرع بروكسي لشبكتك ويبدله لحاله إذا علك", org.telegram.messenger.LiteGramProxy.enabled(), true, false);
+        proxy.setOnClickListener(v -> {
+            boolean value = !org.telegram.messenger.LiteGramProxy.enabled();
+            if (value) org.telegram.messenger.LiteGramProxy.enable(null);
+            else org.telegram.messenger.LiteGramProxy.disable();
+            proxy.setChecked(value);
+        });
+        list.addView(proxy, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        info(context, "اختياري: شغله إذا تيليجرام بطيء أو محجوب عندك. يفحص مئات البروكسيات من جهازك ويختار الأسرع.");
+
+        header(context, "🔤 الخط");
+        TextCheckCell font = new TextCheckCell(context);
+        font.setBackground(Theme.getSelectorDrawable(true));
+        font.setTextAndValueAndCheck("خط التطبيق", fontName(org.telegram.messenger.LiteGramFonts.current()), false, true, false);
+        font.getCheckBox().setVisibility(View.GONE);
+        font.setOnClickListener(v -> showFonts());
+        list.addView(font, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
         header(context, "👻 الوضع الشبح");
         TextCheckCell ghost = toggle(context, "تفعيل الوضع الشبح", "زر التشغيل الرئيسي", "ghost", false, true);
         ghostRead = toggle(context, "إخفاء القراءة", "ما يبين إنك شفت الرسالة لحد ما ترد", "ghost_read", true, true);
@@ -98,7 +119,9 @@ public class LiteGramSettingsActivity extends BaseFragment {
         toggle(context, "الترجمة من كل اللغات", "زر الترجمة يطلع لأي لغة، حتى العربي", "translate_all", true, true);
         toggle(context, "سجل التعديلات", "تحفظ النص القبلي إذا أحد عدّل رسالته", "edit_history", true, true);
         toggle(context, "حفظ الصور والفيديوهات الذاتية", "تنحفظ بالمعرض والمحفوظات أول ما تفتحها", "save_view_once", true, true);
-        toggle(context, "تحميل الستوري", "زر حفظ بالمعرض بقائمة أي ستوري", "story_download", true, false);
+        toggle(context, "تحميل الستوري", "زر حفظ بالمعرض بقائمة أي ستوري", "story_download", true, true);
+        toggle(context, "تنقية صوت البصمات", "يشيل الضوضاء ويوضح صوتك وانت تسجل", "voice_enhance", true, true);
+        toggle(context, "تثبيت بلا حدود", "تثبت محادثات أكثر من 5 (الزايدة تنحفظ على جهازك)", "unlimited_pins", true, false);
         info(context, "التحويل من القنوات المقيدة يبقى ممنوع من سيرفرات تيليجرام نفسها، بس الحفظ والنسخ يشتغلن.");
 
         header(context, "⚡ أخرى");
@@ -119,6 +142,41 @@ public class LiteGramSettingsActivity extends BaseFragment {
 
         fragmentView = root;
         return fragmentView;
+    }
+
+    private static String fontName(String key) {
+        for (String[] f : org.telegram.messenger.LiteGramFonts.FONTS) {
+            if (f[0].equals(key)) return f[1];
+        }
+        return org.telegram.messenger.LiteGramFonts.FONTS[0][1];
+    }
+
+    private void showFonts() {
+        if (getParentActivity() == null) return;
+        String[][] fonts = org.telegram.messenger.LiteGramFonts.FONTS;
+        CharSequence[] items = new CharSequence[fonts.length];
+        String current = org.telegram.messenger.LiteGramFonts.current();
+        for (int i = 0; i < fonts.length; i++) {
+            android.text.SpannableString sp = new android.text.SpannableString((fonts[i][0].equals(current) ? "✓ " : "") + fonts[i][1] + " — أهلاً بيك ب LiteGram 123");
+            android.graphics.Typeface tf = org.telegram.messenger.LiteGramFonts.regular(fonts[i][0]);
+            if (tf != null) {
+                sp.setSpan(new org.telegram.ui.Components.TypefaceSpan(tf), 0, sp.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            items[i] = sp;
+        }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("اختار الخط")
+                .setItems(items, (d, which) -> {
+                    String key = fonts[which][0];
+                    if (key.equals(current)) return;
+                    new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                            .setTitle("تغيير الخط")
+                            .setMessage("التطبيق راح يعيد تشغيل نفسه حتى يتطبق الخط على كل الشاشات.")
+                            .setPositiveButton("طبّق", (d2, w2) -> org.telegram.messenger.LiteGramFonts.choose(getParentActivity(), key))
+                            .setNegativeButton("إلغاء", null)
+                            .show();
+                })
+                .show();
     }
 
     private void updateGhostChildren() {

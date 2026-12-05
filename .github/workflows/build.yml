@@ -69,6 +69,9 @@ jobs:
           open(p, 'w').write(s)
           EOF
 
+      - name: Get whisper.cpp (voice to text)
+        run: git clone --depth 1 --branch v1.7.4 https://github.com/ggml-org/whisper.cpp TMessagesProj/jni/litewhisper/whisper.cpp
+
       - name: Install ccache
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache && ccache --zero-stats
 

@@ -65,6 +65,8 @@ public class LiteGramTicker {
     private int sourceIndex;
     private double lastPrice = -1;
     private double lastChange;
+    private String speedText;
+    private boolean speedShown;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -78,6 +80,24 @@ public class LiteGramTicker {
                 FileLog.e(e);
             }
             handler.postDelayed(this, REFRESH_MS);
+        }
+    };
+
+    private final Runnable speedTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            try {
+                String sp = LiteGramSpeed.globalText();
+                if (sp != null || speedShown) {
+                    speedText = sp;
+                    speedShown = sp != null;
+                    render();
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            handler.postDelayed(this, 1000);
         }
     };
 
@@ -200,11 +220,14 @@ public class LiteGramTicker {
         running = true;
         handler.removeCallbacks(tick);
         handler.post(tick);
+        handler.removeCallbacks(speedTick);
+        handler.post(speedTick);
     }
 
     public void stop() {
         running = false;
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(speedTick);
     }
 
     private static float clamp(float v, float min, float max) {
@@ -240,8 +263,16 @@ public class LiteGramTicker {
         });
     }
 
+    public double getPrice() {
+        return lastPrice;
+    }
+
     private void render() {
         if (pill == null) return;
+        if (lastPrice < 0) {
+            if (speedText != null) pill.setText(speedText);
+            return;
+        }
         String price = lastPrice >= 100 ? String.format(Locale.US, "%.2f", lastPrice)
                 : lastPrice >= 1 ? String.format(Locale.US, "%.3f", lastPrice)
                 : String.format(Locale.US, "%.5f", lastPrice);
@@ -251,6 +282,9 @@ public class LiteGramTicker {
         int start = sb.length();
         sb.append(change);
         sb.setSpan(new ForegroundColorSpan(lastChange >= 0 ? 0xFFB9FFB0 : 0xFFFFB3B3), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (speedText != null) {
+            sb.append("   ").append(speedText);
+        }
         pill.setText(sb);
     }
 

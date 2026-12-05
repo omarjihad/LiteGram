@@ -29,6 +29,59 @@ public class LiteGramConfig {
         prefs().edit().putBoolean(key, value).apply();
     }
 
+    public static String prefsString(String key, String def) {
+        return prefs().getString(key, def);
+    }
+
+    public static void setString(String key, String value) {
+        prefs().edit().putString(key, value).commit();
+    }
+
+    // ---- local pins (over the server limit) ----
+    private static ArrayList<String> localPinList;
+
+    private static synchronized ArrayList<String> pinList() {
+        if (localPinList == null) {
+            localPinList = new ArrayList<>();
+            String v = prefs().getString("local_pins", "");
+            for (String p : v.split(",")) if (!p.isEmpty()) localPinList.add(p);
+        }
+        return localPinList;
+    }
+
+    public static synchronized boolean isLocalPin(int account, long did) {
+        return pinList().contains(account + ":" + did);
+    }
+
+    public static synchronized int localPinIndex(int account, long did) {
+        return Math.max(0, pinList().indexOf(account + ":" + did));
+    }
+
+    public static synchronized void setLocalPin(int account, long did, boolean pin) {
+        String key = account + ":" + did;
+        ArrayList<String> l = pinList();
+        l.remove(key);
+        if (pin) l.add(key);
+        prefs().edit().putString("local_pins", android.text.TextUtils.join(",", l)).apply();
+    }
+
+    public static synchronized ArrayList<Long> localPins(int account) {
+        ArrayList<Long> out = new ArrayList<>();
+        String prefix = account + ":";
+        for (String p : pinList()) {
+            if (p.startsWith(prefix)) {
+                try {
+                    out.add(Long.parseLong(p.substring(prefix.length())));
+                } catch (Exception ignore) {
+                }
+            }
+        }
+        return out;
+    }
+
+    public static boolean voiceEnhance() { return get("voice_enhance", true); }
+    public static boolean unlimitedPins() { return get("unlimited_pins", true); }
+
     // ---- switches ----
     public static boolean ghostMode() { return get("ghost", false); }
     public static boolean ghostHideRead() { return ghostMode() && get("ghost_read", true); }

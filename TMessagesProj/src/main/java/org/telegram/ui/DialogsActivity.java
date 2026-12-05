@@ -8746,6 +8746,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     maxPinnedCount = getMessagesController().config.maxPinnedDialogsCountDefault.get();
                 }
+                if (LiteGramConfig.unlimitedPins() && folderId == 0) {
+                    maxPinnedCount = 1000;
+                }
             }
             hasPinAction[0] = !(newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount);
         }
