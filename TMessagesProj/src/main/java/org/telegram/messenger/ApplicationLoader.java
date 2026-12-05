@@ -296,6 +296,7 @@ public class ApplicationLoader extends Application {
         } catch (Throwable ignore) {
 
         }
+        LiteGramCrash.install(applicationContext != null ? applicationContext : this);
 
         super.onCreate();
 

@@ -25,6 +25,11 @@ public class LiteGramSettingsActivity extends BaseFragment {
     private TextCheckCell ghostRead, ghostTyping, ghostOnline, ghostStory, ghostVoice;
 
     @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
+
+    @Override
     public View createView(Context context) {
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle("إعدادات LiteGram");

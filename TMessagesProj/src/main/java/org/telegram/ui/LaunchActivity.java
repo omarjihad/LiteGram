@@ -7240,6 +7240,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         LiteGramTicker.getInstance().start();
         LiteGramTools.checkForUpdate(this, false);
+        org.telegram.messenger.LiteGramCrash.showIfCrashed(this);
         LiteGramTicker.getInstance().bringToFront();
         WidgetMedia.onAppPaused(false);
         isResumed = true;

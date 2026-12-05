@@ -72,7 +72,11 @@ public class LiteGramTicker {
             if (!running) {
                 return;
             }
-            fetch();
+            try {
+                fetch();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
             handler.postDelayed(this, REFRESH_MS);
         }
     };
@@ -182,8 +186,12 @@ public class LiteGramTicker {
 
     /** Keeps the pill above anything that was added to the window after it. */
     public void bringToFront() {
-        if (pill != null && pill.getParent() != null) {
-            pill.bringToFront();
+        try {
+            if (pill != null && pill.getParent() != null) {
+                pill.bringToFront();
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
     }
 
@@ -222,7 +230,11 @@ public class LiteGramTicker {
                 if (r != null) {
                     lastPrice = r[0];
                     lastChange = r[1];
-                    render();
+                    try {
+                        render();
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
                 }
             });
         });
