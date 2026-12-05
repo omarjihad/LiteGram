@@ -3,13 +3,26 @@ name: Build LiteGram
 on:
   workflow_dispatch:
   push:
-    branches: [ master, main, litegram ]
+    branches: [ master ]
     paths-ignore: [ '**.md' ]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    env:
+      USE_CCACHE: '1'
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime,file_stat_matches
+      CCACHE_MAXSIZE: 6G
+      CCACHE_COMPRESS: 'true'
     steps:
       - name: Free disk space
         run: |
@@ -51,12 +64,28 @@ jobs:
           open(p, 'w').write(s)
           EOF
 
+      - name: Install ccache
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache && ccache --zero-stats
+
+      - name: Restore C/C++ cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ github.sha }}
+          restore-keys: ccache-
+
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Build APK (arm64, release)
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj_App:assembleAfatRelease --stacktrace
+
+      - name: ccache stats
+        if: always()
+        run: ccache --show-stats || true
 
       - name: Rename APK
         run: |
