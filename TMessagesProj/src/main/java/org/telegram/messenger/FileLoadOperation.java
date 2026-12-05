@@ -308,6 +308,12 @@ public class FileLoadOperation {
             maxDownloadRequests = 4;
             maxDownloadRequestsBig = 4;
         }
+        if (LiteGramConfig.fastDownload() && !forceSmallChunk && !isStory) {
+            // LiteGram fast download: biggest part size the server accepts and more parallel parts
+            downloadChunkSizeBig = 1024 * 1024;
+            maxDownloadRequests = 12;
+            maxDownloadRequestsBig = 12;
+        }
         if (isStory) {
             // On slow connections the first part of a visible story arrives sooner when parts are small.
             downloadChunkSizeBig = 1024 * 128;
@@ -857,8 +863,9 @@ public class FileLoadOperation {
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
+            boolean fast = premium || LiteGramConfig.fastDownload();
+            downloadConnectionsCount = fast ? ConnectionsManager.DownloadConnectionsCount : 2;
+            int byteBudget = (premium ? 16 : fast ? 12 : 2) * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }

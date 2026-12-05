@@ -4573,7 +4573,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isChatNoForwards(TLRPC.Chat chat) {
-        if (chat == null) {
+        if (chat == null || LiteGramConfig.saveRestricted()) {
             return false;
         }
         if (chat.migrated_to != null) {
@@ -4598,7 +4598,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
-        if (userFull == null) {
+        if (userFull == null || LiteGramConfig.saveRestricted()) {
             return false;
         }
 
@@ -7372,6 +7372,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, boolean forAll, int mode, boolean cacheOnly, long taskId, TLObject taskRequest, int topicId, boolean movedToScheduled, int movedToScheduledMessageId) {
+        if (messages != null) {
+            TLRPC.Chat liteChat = dialogId < 0 ? getChat(-dialogId) : null;
+            LiteGramConfig.markOwnDeleted(currentAccount, ChatObject.isChannel(liteChat) ? dialogId : 0, messages);
+        }
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
@@ -8585,7 +8589,7 @@ public class MessagesController extends BaseController implements NotificationCe
         checkReadTasks();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!ignoreSetOnline && !LiteGramConfig.ghostHideOnline() && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -9457,6 +9461,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+            return false;
+        }
+        if (LiteGramConfig.ghostHideTyping()) {
             return false;
         }
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
@@ -12661,7 +12668,55 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    // LiteGram ghost mode: read receipts held back until the user writes in that chat
+    private final java.util.HashMap<String, ReadTask> liteGhostPending = new java.util.HashMap<>();
+    private final java.util.HashSet<Long> liteGhostAllow = new java.util.HashSet<>();
+
+    public void liteFlushGhostRead(long dialogId) {
+        ArrayList<ReadTask> flush = new ArrayList<>();
+        synchronized (liteGhostPending) {
+            java.util.Iterator<java.util.Map.Entry<String, ReadTask>> it = liteGhostPending.entrySet().iterator();
+            while (it.hasNext()) {
+                ReadTask t = it.next().getValue();
+                if (t.dialogId == dialogId) {
+                    flush.add(t);
+                    it.remove();
+                }
+            }
+            liteGhostAllow.add(dialogId);
+        }
+        for (ReadTask t : flush) {
+            completeReadTask(t);
+        }
+        synchronized (liteGhostPending) {
+            liteGhostAllow.remove(dialogId);
+        }
+    }
+
+    public void liteFlushAllGhostReads() {
+        ArrayList<ReadTask> flush;
+        synchronized (liteGhostPending) {
+            flush = new ArrayList<>(liteGhostPending.values());
+            liteGhostPending.clear();
+        }
+        for (ReadTask t : flush) {
+            completeReadTask(t);
+        }
+    }
+
     private void completeReadTask(ReadTask task) {
+        if (LiteGramConfig.ghostHideRead()) {
+            synchronized (liteGhostPending) {
+                if (!liteGhostAllow.contains(task.dialogId)) {
+                    String key = task.dialogId + "_" + task.replyId + "_" + task.monoForumPeerId;
+                    ReadTask old = liteGhostPending.get(key);
+                    if (old == null || task.maxId >= old.maxId) {
+                        liteGhostPending.put(key, task);
+                    }
+                    return;
+                }
+            }
+        }
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -16982,7 +17037,9 @@ public class MessagesController extends BaseController implements NotificationCe
                     arrayList = new ArrayList<>();
                     deletedMessages.put(0, arrayList);
                 }
-                arrayList.addAll(update.messages);
+                if (LiteGramConfig.filterRemoteDeletes(currentAccount, 0, update.messages, arrayList)) {
+                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, 0));
+                }
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteQuickReplyMessages) {
                 TL_update.TL_updateDeleteQuickReplyMessages update = (TL_update.TL_updateDeleteQuickReplyMessages) baseUpdate;
                 if (deletedQuickReplyMessages == null) {
@@ -17513,7 +17570,9 @@ public class MessagesController extends BaseController implements NotificationCe
                     arrayList = new ArrayList<>();
                     deletedMessages.put(dialogId, arrayList);
                 }
-                arrayList.addAll(update.messages);
+                if (LiteGramConfig.filterRemoteDeletes(currentAccount, dialogId, update.messages, arrayList)) {
+                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, 0));
+                }
             } else if (baseUpdate instanceof TL_update.TL_updateChannel) {
                 if (BuildVars.LOGS_ENABLED) {
                     TL_update.TL_updateChannel update = (TL_update.TL_updateChannel) baseUpdate;

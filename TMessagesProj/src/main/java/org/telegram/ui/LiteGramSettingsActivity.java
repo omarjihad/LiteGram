@@ -1,0 +1,124 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import org.telegram.messenger.LiteGramConfig;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
+import org.telegram.ui.Components.LayoutHelper;
+
+/** LiteGram: "إعدادات LiteGram" screen with all LiteGram switches. */
+public class LiteGramSettingsActivity extends BaseFragment {
+
+    private LinearLayout list;
+    private TextCheckCell ghostRead, ghostTyping, ghostOnline;
+
+    @Override
+    public View createView(Context context) {
+        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setTitle("إعدادات LiteGram");
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) {
+                    finishFragment();
+                }
+            }
+        });
+
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        ScrollView scroll = new ScrollView(context);
+        root.addView(scroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+
+        header(context, "👻 الوضع الشبح");
+        TextCheckCell ghost = toggle(context, "تفعيل الوضع الشبح", "زر التشغيل الرئيسي", "ghost", false, true);
+        ghostRead = toggle(context, "إخفاء القراءة", "ما يبين إنك شفت الرسالة لحد ما ترد", "ghost_read", true, true);
+        ghostTyping = toggle(context, "إخفاء «يكتب الآن»", null, "ghost_typing", true, true);
+        ghostOnline = toggle(context, "إخفاء متصل الآن", "تبين غير متصل حتى وانت فاتح التطبيق", "ghost_online", false, false);
+        info(context, "بالخاص والكروبات: ما يطلع للطرف الثاني إنك قريت رسائله. أول ما ترسل رسالة بالمحادثة تنحسب مقروءة طبيعي.");
+        ghost.setOnClickListener(v -> {
+            boolean value = !LiteGramConfig.ghostMode();
+            LiteGramConfig.set("ghost", value);
+            ghost.setChecked(value);
+            updateGhostChildren();
+            if (!value) {
+                for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                    if (UserConfig.getInstance(a).isClientActivated()) {
+                        MessagesController.getInstance(a).liteFlushAllGhostReads();
+                    }
+                }
+            }
+        });
+        updateGhostChildren();
+
+        header(context, "💬 الرسائل");
+        toggle(context, "حفظ الرسائل المحذوفة", "تضل عندك وعليها 🗑️ حتى لو ما شفتها", "keep_deleted", true, true);
+        toggle(context, "الحفظ من القنوات المقيدة", "نسخ وحفظ وتصوير الشاشة بالقنوات اللي تمنعها", "save_restricted", true, true);
+        toggle(context, "ترجمة مجانية", "ترجمة الرسائل والمحادثات بدون Premium", "free_translate", true, false);
+        info(context, "التحويل من القنوات المقيدة يبقى ممنوع من سيرفرات تيليجرام نفسها، بس الحفظ والنسخ يشتغلن.");
+
+        header(context, "⚡ أخرى");
+        toggle(context, "عرض الـ ID", "يطلع ID الحساب أو الكروب أو القناة بصفحة المعلومات", "show_ids", true, true);
+        toggle(context, "التحميل السريع", "قطع أكبر واتصالات أكثر بنفس الوقت", "fast_download", true, false);
+        info(context, "LiteGram — مبني على Telegram for Android");
+
+        fragmentView = root;
+        return fragmentView;
+    }
+
+    private void updateGhostChildren() {
+        boolean on = LiteGramConfig.ghostMode();
+        for (TextCheckCell c : new TextCheckCell[]{ghostRead, ghostTyping, ghostOnline}) {
+            if (c != null) {
+                c.setEnabled(on, null);
+                c.setAlpha(on ? 1f : 0.5f);
+            }
+        }
+    }
+
+    private void header(Context context, String text) {
+        HeaderCell h = new HeaderCell(context);
+        h.setText(text);
+        h.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        list.addView(h, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    private void info(Context context, String text) {
+        TextInfoPrivacyCell c = new TextInfoPrivacyCell(context);
+        c.setText(text);
+        list.addView(c, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    private TextCheckCell toggle(Context context, String title, String subtitle, String key, boolean def, boolean divider) {
+        TextCheckCell cell = new TextCheckCell(context);
+        cell.setBackground(Theme.getSelectorDrawable(true));
+        if (subtitle != null) {
+            cell.setTextAndValueAndCheck(title, subtitle, LiteGramConfig.get(key, def), true, divider);
+        } else {
+            cell.setTextAndCheck(title, LiteGramConfig.get(key, def), divider);
+        }
+        cell.setOnClickListener(v -> {
+            if (!cell.isEnabled()) return;
+            boolean value = !LiteGramConfig.get(key, def);
+            LiteGramConfig.set(key, value);
+            cell.setChecked(value);
+        });
+        list.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return cell;
+    }
+}
