@@ -865,7 +865,7 @@ public class FileLoadOperation {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             boolean fast = premium || LiteGramConfig.fastDownload();
             downloadConnectionsCount = fast ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : fast ? 12 : 2) * 1024 * 1024;
+            int byteBudget = (premium ? 16 : fast ? 24 : 2) * 1024 * 1024; // LiteGram: more parts in flight
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }

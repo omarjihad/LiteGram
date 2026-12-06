@@ -212,7 +212,10 @@ public class LiteGramTools {
             } catch (Throwable e) {
                 FileLog.e(e);
             }
-            File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "litegram_share");
+            // must be outside /data/data, Telegram refuses to send files from the app's private folder
+            File base = ApplicationLoader.applicationContext.getExternalCacheDir();
+            if (base == null) base = FileLoader.getDirectory(FileLoader.MEDIA_DIR_DOCUMENT);
+            File dir = new File(base, "litegram_share");
             dir.mkdirs();
             int build = BuildVars.LITEGRAM_BUILD;
             File out = null;
