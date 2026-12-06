@@ -212,6 +212,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     public static final int LAYOUT_TYPE_LINK = 15;
     public static final int LAYOUT_TYPE_RICH = 16;
     public static final int LAYOUT_TYPE_MONEY = 17;
+    public static final int LITEGRAM_TAG = 9300;
 
     private static final int ANIMATOR_ID_CAPTION_ABOVE = 0;
     private static final int ANIMATOR_ID_CAPTION_VISIBLE = 1;
@@ -2703,6 +2704,14 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             if (view instanceof AttachButton) {
                 final Activity activity = lastFragment.getParentActivity();
                 int num = view.getTag() instanceof Integer ? (Integer) view.getTag() : -1;
+                if (num == LITEGRAM_TAG) {
+                    if (baseFragment instanceof ChatActivity) {
+                        final long did = ((ChatActivity) baseFragment).getDialogId();
+                        dismiss(true);
+                        org.telegram.messenger.LiteGramTools.shareLiteGram(activity, currentAccount, did);
+                    }
+                    return;
+                }
                 if (num == 1) {
                     if (!photosEnabled && !videosEnabled && checkCanRemoveRestrictionsByBoosts()) {
                         return;
@@ -8329,6 +8338,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
         private Context mContext;
         private int galleryButton;
+        private int liteGramButton = -1;
 
         private int attachBotsStartRow;
         private int attachBotsEndRow;
@@ -8368,6 +8378,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 final TLRPC.User user = index >= 0 && index < inlineBots.size() ? MessagesController.getInstance(currentAccount).getUser(inlineBots.get(index).peer.user_id) : null;
                 return user != null ? org.telegram.messenger.ContactsController.formatName(user.first_name, user.last_name) : "";
             }
+            if (position == liteGramButton) return "LiteGram";
             if (position == galleryButton) return getString(R.string.ChatGallery);
             if (position == moneyButton) return getString(R.string.WalletAttachMoney);
             if (position == documentButton) return getString(R.string.ChatDocument);
@@ -8450,7 +8461,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     attachButton.glassTabView.onPreBind();
                     boolean err = false;
                     boolean needPremium = false;
-                    if (position == galleryButton) {
+                    if (position == liteGramButton) {
+                        attachButton.setTextAndIcon(LITEGRAM_TAG, "LiteGram", GlassTabView.TabAnimation.LITEGRAM);
+                        attachButton.setTag(LITEGRAM_TAG);
+                    } else if (position == galleryButton) {
                         attachButton.setTextAndIcon(1, getString(R.string.ChatGallery), GlassTabView.TabAnimation.GALLERY);
                         attachButton.setTag(1);
                         err = !checkPhotoAndCameraPermission(mContext);
@@ -8550,6 +8564,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         @Override
         public void notifyDataSetChanged() {
             buttonsCount = 0;
+            liteGramButton = -1;
             galleryButton = -1;
             documentButton = -1;
             moneyButton = -1;
@@ -8613,6 +8628,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 TLRPC.User user = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentUser() : null;
                 TLRPC.Chat chat = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentChat() : null;
                 final boolean paidUser = user != null && ((ChatActivity) baseFragment).getMessagesController().getSendPaidMessagesStars(user.id) > 0;
+                if (documentsEnabled && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT) {
+                    liteGramButton = buttonsCount++;
+                }
                 galleryButton = buttonsCount++;
                 documentButton = buttonsCount++;
                 if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {

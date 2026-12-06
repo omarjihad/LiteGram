@@ -177,6 +177,88 @@ public class LiteGramTools {
         });
     }
 
+    // ------------------------------------------------------------------ share LiteGram
+
+    /** Sends the newest LiteGram APK to a chat (downloads it if a newer build than this one exists). */
+    public static void shareLiteGram(Activity activity, int account, long dialogId) {
+        if (activity == null) return;
+        toast("دا يجهز آخر نسخة من LiteGram…");
+        Utilities.globalQueue.postRunnable(() -> {
+            int latest = 0;
+            String url = null;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(RELEASES).openConnection();
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(6000);
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setRequestProperty("User-Agent", "LiteGram");
+                if (c.getResponseCode() == 200) {
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                        String line;
+                        while ((line = r.readLine()) != null) sb.append(line);
+                    }
+                    JSONObject o = new JSONObject(sb.toString());
+                    latest = Integer.parseInt(o.optString("tag_name", "b0").replaceAll("[^0-9]", "0"));
+                    JSONArray assets = o.optJSONArray("assets");
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject a = assets.getJSONObject(i);
+                            if (a.optString("name").endsWith(".apk")) url = a.optString("browser_download_url");
+                        }
+                    }
+                }
+                c.disconnect();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "litegram_share");
+            dir.mkdirs();
+            int build = BuildVars.LITEGRAM_BUILD;
+            File out = null;
+            try {
+                if (url != null && latest > BuildVars.LITEGRAM_BUILD) {
+                    File f = new File(dir, "LiteGram-" + latest + ".apk");
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(30000);
+                    try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(f)) {
+                        byte[] buf = new byte[64 * 1024];
+                        int n;
+                        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                    }
+                    c.disconnect();
+                    if (f.length() > 1000000) {
+                        out = f;
+                        build = latest;
+                    }
+                }
+                if (out == null) {
+                    File installed = new File(ApplicationLoader.applicationContext.getApplicationInfo().sourceDir);
+                    File f = new File(dir, "LiteGram-" + BuildVars.LITEGRAM_BUILD + ".apk");
+                    if (!f.exists() || f.length() != installed.length()) {
+                        AndroidUtilities.copyFile(installed, f);
+                    }
+                    out = f;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final File apk = out;
+            final int fBuild = build;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (apk == null || !apk.exists()) {
+                    toast("ما كدرت أجهز الملف");
+                    return;
+                }
+                String caption = "📲 LiteGram — النسخة " + fBuild + "\nنسخة تيليجرام خفيفة وسريعة. نزّل الملف ونصبه.";
+                SendMessagesHelper.prepareSendingDocument(AccountInstance.getInstance(account), apk.getAbsolutePath(), apk.getAbsolutePath(), null,
+                        caption, "application/vnd.android.package-archive", dialogId, null, null, null, null, null, true, 0, null, null, false);
+            });
+        });
+    }
+
     // ------------------------------------------------------------------ gifts
 
     /** "≈ $12.4 • 5.8 GRAM" for an amount of Stars, using Telegram's own Stars→USD rate and the live GRAM price. */
