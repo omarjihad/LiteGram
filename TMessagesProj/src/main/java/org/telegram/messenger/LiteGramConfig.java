@@ -103,49 +103,85 @@ public class LiteGramConfig {
     public static boolean translateAll() { return get("translate_all", true); }
     public static boolean notificationsEnabled() { return get("notif_enabled", false); }
 
-    // ---- edit history ----
-    public static synchronized void recordEdit(int account, TLRPC.Message oldMessage, TLRPC.Message newMessage) {
+    // ---- edit history (SQLite, background writes) ----
+    public static void recordEdit(int account, TLRPC.Message oldMessage, TLRPC.Message newMessage) {
         if (!editHistory() || oldMessage == null || newMessage == null || oldMessage.message == null) return;
         if (oldMessage.message.equals(newMessage.message)) return;
         long dialogKey = oldMessage.peer_id != null && oldMessage.peer_id.channel_id != 0 ? -oldMessage.peer_id.channel_id : 0;
-        String key = "e:" + k(account, dialogKey, oldMessage.id);
+        final String key = k(account, dialogKey, oldMessage.id);
+        final String text = oldMessage.message;
+        final int date = oldMessage.edit_date != 0 ? oldMessage.edit_date : oldMessage.date;
+        LiteGramStore.queue.postRunnable(() -> {
+            try {
+                LiteGramStore.get().addEdit(key, text, date);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
+    private static String keyOf(MessageObject m) {
+        long dialogKey = m.messageOwner.peer_id != null && m.messageOwner.peer_id.channel_id != 0 ? -m.messageOwner.peer_id.channel_id : 0;
+        return k(m.currentAccount, dialogKey, m.getId());
+    }
+
+    public static boolean hasEdits(MessageObject m) {
+        if (m == null || m.messageOwner == null || m.messageOwner.edit_date == 0) return false;
         try {
-            org.json.JSONArray arr = new org.json.JSONArray(prefs().getString(key, "[]"));
-            org.json.JSONObject o = new org.json.JSONObject();
-            o.put("t", oldMessage.message);
-            o.put("d", oldMessage.edit_date != 0 ? oldMessage.edit_date : oldMessage.date);
-            arr.put(o);
-            prefs().edit().putString(key, arr.toString()).apply();
-        } catch (Exception e) {
-            FileLog.e(e);
+            return LiteGramStore.get().hasEdits(keyOf(m));
+        } catch (Throwable e) {
+            return false;
         }
     }
 
-    public static synchronized org.json.JSONArray getEdits(MessageObject m) {
+    public static org.json.JSONArray getEdits(MessageObject m) {
         if (m == null || m.messageOwner == null) return null;
-        long dialogKey = m.messageOwner.peer_id != null && m.messageOwner.peer_id.channel_id != 0 ? -m.messageOwner.peer_id.channel_id : 0;
-        String v = prefs().getString("e:" + k(m.currentAccount, dialogKey, m.getId()), null);
-        if (v == null) return null;
         try {
-            org.json.JSONArray arr = new org.json.JSONArray(v);
+            org.json.JSONArray arr = LiteGramStore.get().getEdits(keyOf(m));
             return arr.length() > 0 ? arr : null;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         }
     }
 
-    // ---- deleted messages store ----
+    // ---- deleted messages ----
     // key: account:dialogKey:id  (dialogKey = 0 for private chats & basic groups, -channelId for channels)
-    private static HashSet<String> deleted;
-    private static final HashSet<String> ownDeleted = new HashSet<>();
-    private static final int MAX_DELETED = 30000;
+    private static final java.util.Set<String> deleted = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+    private static final java.util.Set<String> ownDeleted = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+    private static volatile boolean deletedLoaded;
 
-    private static synchronized HashSet<String> deletedSet() {
-        if (deleted == null) {
-            Set<String> s = prefs().getStringSet("deleted_ids", null);
-            deleted = s == null ? new HashSet<>() : new HashSet<>(s);
-        }
-        return deleted;
+    /** Loads the marks once, off the main thread, and moves data left by older builds out of SharedPreferences. */
+    public static void init() {
+        LiteGramStore.queue.postRunnable(() -> {
+            try {
+                SharedPreferences p = prefs();
+                Set<String> old = p.getStringSet("deleted_ids", null);
+                SharedPreferences.Editor ed = null;
+                if (old != null) {
+                    LiteGramStore.get().addDeleted(old);
+                    ed = p.edit().remove("deleted_ids");
+                }
+                for (String key : new ArrayList<>(p.getAll().keySet())) {
+                    if (key.startsWith("e:")) {
+                        try {
+                            org.json.JSONArray arr = new org.json.JSONArray(p.getString(key, "[]"));
+                            for (int i = 0; i < arr.length(); i++) {
+                                org.json.JSONObject o = arr.getJSONObject(i);
+                                LiteGramStore.get().addEdit(key.substring(2), o.optString("t"), o.optInt("d"));
+                            }
+                        } catch (Throwable ignore) {
+                        }
+                        if (ed == null) ed = p.edit();
+                        ed.remove(key);
+                    }
+                }
+                if (ed != null) ed.commit();
+                deleted.addAll(LiteGramStore.get().loadDeleted());
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            deletedLoaded = true;
+        });
     }
 
     private static String k(int account, long dialogKey, int id) {
@@ -153,7 +189,7 @@ public class LiteGramConfig {
     }
 
     /** Remember messages that the user deletes himself, so they are really removed. */
-    public static synchronized void markOwnDeleted(int account, long dialogKey, ArrayList<Integer> ids) {
+    public static void markOwnDeleted(int account, long dialogKey, ArrayList<Integer> ids) {
         if (ids == null) return;
         for (Integer id : ids) {
             if (id != null) ownDeleted.add(k(account, dialogKey, id));
@@ -165,40 +201,38 @@ public class LiteGramConfig {
      * (normal deletion); the rest are kept and marked as deleted.
      * @return true if some messages were kept
      */
-    public static synchronized boolean filterRemoteDeletes(int account, long dialogKey, ArrayList<Integer> ids, ArrayList<Integer> out) {
+    public static boolean filterRemoteDeletes(int account, long dialogKey, ArrayList<Integer> ids, ArrayList<Integer> out) {
         if (!keepDeleted()) {
             out.addAll(ids);
             return false;
         }
-        boolean kept = false;
-        HashSet<String> set = deletedSet();
+        final ArrayList<String> added = new ArrayList<>();
         for (Integer id : ids) {
             if (id == null) continue;
             String key = k(account, dialogKey, id);
             if (ownDeleted.remove(key)) {
                 out.add(id);
             } else {
-                set.add(key);
-                kept = true;
+                deleted.add(key);
+                added.add(key);
             }
         }
-        if (kept) {
-            if (set.size() > MAX_DELETED) {
-                set.clear();
-            }
-            prefs().edit().putStringSet("deleted_ids", new HashSet<>(set)).apply();
+        if (!added.isEmpty()) {
+            LiteGramStore.queue.postRunnable(() -> {
+                try {
+                    LiteGramStore.get().addDeleted(added);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            });
+            return true;
         }
-        return kept;
+        return false;
     }
 
-    public static synchronized boolean isDeleted(MessageObject messageObject) {
+    public static boolean isDeleted(MessageObject messageObject) {
+        if (!deletedLoaded && deleted.isEmpty()) return false;
         if (messageObject == null || messageObject.messageOwner == null || messageObject.getId() <= 0) return false;
-        HashSet<String> set = deletedSet();
-        if (set.isEmpty()) return false;
-        long dialogKey = 0;
-        if (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0) {
-            dialogKey = -messageObject.messageOwner.peer_id.channel_id;
-        }
-        return set.contains(k(messageObject.currentAccount, dialogKey, messageObject.getId()));
+        return deleted.contains(keyOf(messageObject));
     }
 }

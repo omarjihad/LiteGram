@@ -148,7 +148,7 @@ public class LiteGramTools {
     }
 
     public static boolean hasEdits(MessageObject m) {
-        return LiteGramConfig.editHistory() && LiteGramConfig.getEdits(m) != null;
+        return LiteGramConfig.editHistory() && LiteGramConfig.hasEdits(m);
     }
 
     public static void showEdits(Activity activity, MessageObject m) {
