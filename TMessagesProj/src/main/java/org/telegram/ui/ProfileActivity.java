@@ -680,6 +680,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int channelInfoRow;
     private int usernameRow;
     private int liteIdRow = -1;
+    private int liteRegRow = -1;
     private int notificationsDividerRow;
     private int notificationsRow;
     private int bizHoursRow;
@@ -4921,6 +4922,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 onMemberClick(participant, false, view);
             } else if (position == addMemberRow) {
                 openAddMember();
+            } else if (position == liteRegRow) {
+                String liteReg = org.telegram.messenger.LiteGramRegDate.format(userId);
+                if (liteReg != null) {
+                    AndroidUtilities.addToClipboard(liteReg);
+                    BulletinFactory.of(this).createCopyBulletin("تم نسخ تاريخ الإنشاء").show();
+                }
             } else if (position == liteIdRow) {
                 long liteId = userId != 0 ? userId : (currentChat != null ? (ChatObject.isChannel(currentChat) ? -1000000000000L - chatId : -chatId) : chatId);
                 AndroidUtilities.addToClipboard(String.valueOf(liteId));
@@ -11573,6 +11580,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         channelInfoRow = -1;
         usernameRow = -1;
         liteIdRow = -1;
+        liteRegRow = -1;
         settingsTimerRow = -1;
         settingsKeyRow = -1;
         notificationsDividerRow = -1;
@@ -11771,6 +11779,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (LiteGramConfig.showIds()) {
                     liteIdRow = rowCount++;
+                    if (userId > 0) {
+                        liteRegRow = rowCount++;
+                    }
                 }
                 if (userInfo != null) {
                     if (userInfo.birthday != null) {
@@ -14337,9 +14348,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
                     boolean containsQr = false;
                     boolean containsGift = false;
-                    if (position == liteIdRow) {
+                    if (position == liteRegRow) {
+                        String liteReg = org.telegram.messenger.LiteGramRegDate.format(userId);
+                        detailCell.setTextAndValue(liteReg != null ? liteReg : "—", "تاريخ إنشاء الحساب (تقريبي)", false);
+                    } else if (position == liteIdRow) {
                         long liteId = userId != 0 ? userId : (currentChat != null ? (ChatObject.isChannel(currentChat) ? -1000000000000L - chatId : -chatId) : chatId);
-                        detailCell.setTextAndValue(String.valueOf(liteId), "ID  (اضغط للنسخ)", false);
+                        int liteDc = 0;
+                        if (userId != 0) {
+                            TLRPC.User liteUser = getMessagesController().getUser(userId);
+                            if (liteUser != null && liteUser.photo != null) liteDc = liteUser.photo.dc_id;
+                        } else if (currentChat != null && currentChat.photo != null) {
+                            liteDc = currentChat.photo.dc_id;
+                        }
+                        detailCell.setTextAndValue(String.valueOf(liteId), "ID" + (liteDc > 0 ? "  •  DC" + liteDc : "") + "  (اضغط للنسخ)", false);
                     } else if (position == birthdayRow) {
                         TLRPC.UserFull userFull = getMessagesController().getUserFull(userId);
                         if (userFull != null && userFull.birthday != null) {
@@ -15233,7 +15254,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_HEADER;
             } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
-            } else if (position == usernameRow || position == setUsernameRow || position == liteIdRow) {
+            } else if (position == usernameRow || position == setUsernameRow || position == liteIdRow || position == liteRegRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
             } else if (position == noteRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE_2;
@@ -16605,6 +16626,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, userInfoRow, sparseIntArray);
             put(++pointer, channelInfoRow, sparseIntArray);
             put(++pointer, usernameRow, sparseIntArray);
+            put(++pointer, liteIdRow, sparseIntArray);
+            put(++pointer, liteRegRow, sparseIntArray);
             put(++pointer, notificationsDividerRow, sparseIntArray);
             put(++pointer, reportDividerRow, sparseIntArray);
             put(++pointer, notificationsRow, sparseIntArray);

@@ -89,6 +89,15 @@ public class LiteGramProxy {
         handler.postDelayed(watch, 5000);
     }
 
+    private static boolean probing;
+    private static boolean wasForeground;
+    private static long foregroundSince;
+
+    /** Only while the user has the app open: in the background Telegram drops the connection on purpose. */
+    private static boolean foreground() {
+        return !ApplicationLoader.mainInterfacePaused && ApplicationLoader.isScreenOn;
+    }
+
     private static final Runnable watch = new Runnable() {
         @Override
         public void run() {
@@ -96,26 +105,89 @@ public class LiteGramProxy {
                 watching = false;
                 return;
             }
+            long delay = 3000;
             try {
-                int state = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
                 long now = System.currentTimeMillis();
-                if (state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating) {
+                boolean fg = foreground();
+                if (fg && !wasForeground) foregroundSince = now;
+                wasForeground = fg;
+                int state = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
+                if (!fg) {
+                    // App closed / in background: never switch, just wait.
+                    notConnectedSince = 0;
+                    delay = 10000;
+                } else if (!ApplicationLoader.isNetworkOnline() || state == ConnectionsManager.ConnectionStateWaitingForNetwork) {
+                    // No Wi-Fi / mobile data at all: changing proxy can't help.
+                    notConnectedSince = 0;
+                } else if (state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating) {
+                    notConnectedSince = 0;
+                } else if (now - foregroundSince < 15000) {
+                    // Just came back to the app: give the connection time to come back by itself.
                     notConnectedSince = 0;
                 } else if (notConnectedSince == 0) {
                     notConnectedSince = now;
-                } else if (now - notConnectedSince > 12000 && !searching) {
+                } else if (now - notConnectedSince > 12000 && !searching && !probing) {
                     notConnectedSince = now;
-                    switchToNext();
+                    checkThenSwitch();
                 }
-                if (now - lastRefresh > 30 * 60 * 1000L && !searching) {
+                if (fg && now - lastRefresh > 30 * 60 * 1000L && !searching && ApplicationLoader.isNetworkOnline()) {
                     refresh(false, null);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
             }
-            handler.postDelayed(this, 3000);
+            handler.postDelayed(this, delay);
         }
     };
+
+    /**
+     * Connected to Wi-Fi / data does not mean there is internet. Before blaming the proxy, check
+     * that the internet itself works; if it doesn't, keep the current proxy and wait.
+     */
+    private static void checkThenSwitch() {
+        probing = true;
+        final SharedConfig.ProxyInfo current = SharedConfig.currentProxy;
+        new Thread(() -> {
+            boolean internet = internetWorks();
+            boolean proxyAlive = internet && current != null && current.settings != null
+                    && tcp(current.settings.getAddress(), current.settings.getPort(), 3000);
+            handler.post(() -> {
+                probing = false;
+                if (!enabled() || !foreground()) return;
+                int state = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
+                if (state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating) return;
+                if (!internet) {
+                    notConnectedSince = 0; // no internet: wait for it, don't touch the proxy
+                    return;
+                }
+                if (proxyAlive && ++aliveButStuck < 2) {
+                    return; // proxy answers: give it one more round before replacing it
+                }
+                aliveButStuck = 0;
+                switchToNext();
+            });
+        }, "LiteGramProxyCheck").start();
+    }
+
+    private static int aliveButStuck;
+
+    private static boolean internetWorks() {
+        String[][] hosts = {{"1.1.1.1", "443"}, {"8.8.8.8", "443"}, {"www.google.com", "443"}, {"9.9.9.9", "443"}};
+        for (String[] h : hosts) {
+            if (tcp(h[0], Integer.parseInt(h[1]), 2500)) return true;
+        }
+        return false;
+    }
+
+    private static boolean tcp(String host, int port, int timeout) {
+        if (host == null || host.isEmpty() || port <= 0) return false;
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(host, port), timeout);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
 
     private static void switchToNext() {
         synchronized (ranked) {
@@ -123,6 +195,7 @@ public class LiteGramProxy {
                 refresh(false, null);
                 return;
             }
+            aliveButStuck = 0;
             currentIndex = (currentIndex + 1) % Math.min(ranked.size(), 15);
             Candidate c = ranked.get(currentIndex);
             apply(c);
@@ -146,12 +219,21 @@ public class LiteGramProxy {
             final List<Candidate> result = list;
             handler.post(() -> {
                 searching = false;
-                synchronized (ranked) {
-                    ranked.clear();
-                    ranked.addAll(result);
-                    currentIndex = 0;
+                if (!result.isEmpty()) {
+                    synchronized (ranked) {
+                        ranked.clear();
+                        ranked.addAll(result);
+                        currentIndex = 0;
+                    }
                 }
-                if (!result.isEmpty() && enabled()) {
+                // Periodic refresh only re-ranks; it changes the proxy only when asked or when stuck.
+                boolean connected = false;
+                try {
+                    int st = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
+                    connected = st == ConnectionsManager.ConnectionStateConnected || st == ConnectionsManager.ConnectionStateUpdating;
+                } catch (Throwable ignore) {
+                }
+                if (!result.isEmpty() && enabled() && (announce || !connected)) {
                     apply(result.get(0));
                     if (announce) toast("✅ تفعل أسرع بروكسي: " + result.get(0).ping + "ms");
                 } else if (announce) {
@@ -195,7 +277,7 @@ public class LiteGramProxy {
 
     /** TCP connect time from this device, done in parallel; best (lowest) first. */
     private static List<Candidate> measure(List<Candidate> list) throws InterruptedException {
-        ExecutorService pool = Executors.newFixedThreadPool(48);
+        ExecutorService pool = Executors.newFixedThreadPool(24);
         ArrayList<Future<?>> futures = new ArrayList<>();
         final ArrayList<Candidate> ok = new ArrayList<>();
         for (Candidate c : list.subList(0, Math.min(list.size(), 300))) {
@@ -251,6 +333,7 @@ public class LiteGramProxy {
 
     private static void toast(String text) {
         handler.post(() -> {
+            if (!foreground()) return;
             try {
                 Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_SHORT).show();
             } catch (Throwable ignore) {

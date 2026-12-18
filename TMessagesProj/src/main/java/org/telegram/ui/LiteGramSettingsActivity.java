@@ -127,7 +127,7 @@ public class LiteGramSettingsActivity extends BaseFragment {
         header(context, "⚡ أخرى");
         toggle(context, "عرض الـ ID", "يطلع ID الحساب أو الكروب أو القناة بصفحة المعلومات", "show_ids", true, true);
         toggle(context, "التحميل والرفع السريع", "قطع أكبر واتصالات أكثر، وتطلع السرعة بالثانية", "fast_download", true, true);
-        toggle(context, "إخفاء المزعجات", "تنبيهات الهدايا وأعياد الميلاد، القنوات المقترحة، أزرار Premium", "hide_annoyances", true, true);
+        toggle(context, "إخفاء المزعجات", "إعلانات القنوات والبوتات، تنبيهات الهدايا وأعياد الميلاد، القنوات المقترحة، أزرار Premium", "hide_annoyances", true, true);
         toggle(context, "حسابات أكثر", "لحد 10 حسابات بدل 3", "more_accounts", true, false);
 
         header(context, "🔄 التحديثات");
