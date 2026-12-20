@@ -188,6 +188,17 @@ public class LiteGramConfig {
         return account + ":" + dialogKey + ":" + id;
     }
 
+    /**
+     * Tells an open chat to redraw only the messages that just got the 🗑 mark. (This used to
+     * refresh every row of the chat list on every remote delete, which froze busy accounts.)
+     */
+    public static void notifyMarked(int account, long dialogKey, ArrayList<Integer> ids) {
+        if (ids == null || ids.isEmpty()) return;
+        final ArrayList<Integer> copy = new ArrayList<>(ids);
+        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(account)
+                .postNotificationName(NotificationCenter.liteGramDeletedMarked, dialogKey, copy));
+    }
+
     /** Remember messages that the user deletes himself, so they are really removed. */
     public static void markOwnDeleted(int account, long dialogKey, ArrayList<Integer> ids) {
         if (ids == null) return;

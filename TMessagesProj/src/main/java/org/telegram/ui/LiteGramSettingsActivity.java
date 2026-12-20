@@ -138,6 +138,20 @@ public class LiteGramSettingsActivity extends BaseFragment {
         check.getCheckBox().setVisibility(View.GONE);
         check.setOnClickListener(v -> org.telegram.messenger.LiteGramTools.checkForUpdate(getParentActivity(), true));
         list.addView(check, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        header(context, "🐢 تقرير التعليق");
+        TextCheckCell freeze = new TextCheckCell(context);
+        freeze.setBackground(Theme.getSelectorDrawable(true));
+        int freezes = org.telegram.messenger.LiteGramFreeze.count();
+        freeze.setTextAndValueAndCheck("نسخ تقرير التعليق", freezes == 0 ? "ماكو تعليق مسجل من فتحت التطبيق" : "تسجل " + freezes + " تعليق، انسخه ودزه حتى ينصلح", false, true, false);
+        freeze.getCheckBox().setVisibility(View.GONE);
+        freeze.setOnClickListener(v -> {
+            String report = org.telegram.messenger.LiteGramFreeze.report();
+            org.telegram.messenger.AndroidUtilities.addToClipboard(report);
+            android.widget.Toast.makeText(context, "تم نسخ التقرير، دزه بالمحادثة", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        list.addView(freeze, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        info(context, "التطبيق يسجل لحاله وين يعلك (أكثر من نص ثانية). انسخ التقرير ودزه حتى نعرف السبب بالضبط.");
         info(context, "LiteGram — مبني على Telegram for Android");
 
         fragmentView = root;

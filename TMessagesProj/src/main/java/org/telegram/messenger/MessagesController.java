@@ -17144,7 +17144,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     deletedMessages.put(0, arrayList);
                 }
                 if (LiteGramConfig.filterRemoteDeletes(currentAccount, 0, update.messages, arrayList)) {
-                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, 0));
+                    LiteGramConfig.notifyMarked(currentAccount, 0, update.messages);
                 }
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteQuickReplyMessages) {
                 TL_update.TL_updateDeleteQuickReplyMessages update = (TL_update.TL_updateDeleteQuickReplyMessages) baseUpdate;
@@ -17677,7 +17677,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     deletedMessages.put(dialogId, arrayList);
                 }
                 if (LiteGramConfig.filterRemoteDeletes(currentAccount, dialogId, update.messages, arrayList)) {
-                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, 0));
+                    LiteGramConfig.notifyMarked(currentAccount, dialogId, update.messages);
                 }
             } else if (baseUpdate instanceof TL_update.TL_updateChannel) {
                 if (BuildVars.LOGS_ENABLED) {

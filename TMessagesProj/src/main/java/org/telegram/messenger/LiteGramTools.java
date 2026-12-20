@@ -183,7 +183,7 @@ public class LiteGramTools {
     public static void shareLiteGram(Activity activity, int account, long dialogId) {
         if (activity == null) return;
         toast("دا يجهز آخر نسخة من LiteGram…");
-        Utilities.globalQueue.postRunnable(() -> {
+        LiteGramNet.run(() -> {
             int latest = 0;
             String url = null;
             try {
@@ -428,7 +428,7 @@ public class LiteGramTools {
                 .setItems(names, (d, which) -> {
                     String to = LANGS[which][0];
                     MessagesController.getGlobalMainSettings().edit().putString("litegram_last_out_lang", to).apply();
-                    Utilities.globalQueue.postRunnable(() -> {
+                    LiteGramNet.run(() -> {
                         String out = LiteGramTranslate.translateText(text.toString(), to);
                         AndroidUtilities.runOnUIThread(() -> {
                             if (out == null) toast("فشلت الترجمة، تأكد من النت");
@@ -577,7 +577,7 @@ public class LiteGramTools {
         }
         checking = true;
         MessagesController.getGlobalMainSettings().edit().putLong("litegram_update_check", System.currentTimeMillis()).apply();
-        Utilities.globalQueue.postRunnable(() -> {
+        LiteGramNet.run(() -> {
             int build = 0;
             String url = null;
             long size = 0;
@@ -684,7 +684,7 @@ public class LiteGramTools {
         progress.setCanCancel(false);
         progress.setProgress(0);
         progress.show();
-        Utilities.globalQueue.postRunnable(() -> {
+        LiteGramNet.run(() -> {
             File out = null;
             try {
                 File dir = new File(activity.getExternalCacheDir() != null ? activity.getExternalCacheDir() : activity.getCacheDir(), "litegram_update");

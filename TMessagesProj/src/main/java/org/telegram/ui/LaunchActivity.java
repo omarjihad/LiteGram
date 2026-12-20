@@ -7242,6 +7242,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         LiteGramTicker.getInstance().start();
         LiteGramTools.foregroundActivity = this;
         LiteGramTools.startUpdateLoop();
+        org.telegram.messenger.LiteGramFreeze.start();
         LiteGramTools.checkForUpdate(this, false);
         LiteGramTools.migrateNotifications();
         org.telegram.messenger.LiteGramProxy.onAppStart();

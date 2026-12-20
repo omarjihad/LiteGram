@@ -1,0 +1,130 @@
+package org.telegram.messenger;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+
+/**
+ * LiteGram freeze recorder: a light background thread pings the main (UI) thread twice a second.
+ * When the UI thread does not answer for more than {@link #THRESHOLD_MS}, it notes where the UI
+ * thread is stuck (its stack trace). The report can be copied from LiteGram settings, so the real
+ * cause of a freeze can be fixed instead of guessed. Costs almost nothing while the app is smooth.
+ */
+public class LiteGramFreeze {
+
+    private static final long THRESHOLD_MS = 600;
+    private static final int MAX_ENTRIES = 30;
+
+    private static class Entry {
+        String where;
+        String stack;
+        int count;
+        long worstMs;
+        long lastAt;
+    }
+
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final LinkedHashMap<String, Entry> entries = new LinkedHashMap<>();
+    private static volatile long answeredAt;
+    private static volatile long pingedAt;
+    private static boolean started;
+
+    public static synchronized void start() {
+        if (started) return;
+        started = true;
+        Thread t = new Thread(LiteGramFreeze::loop, "LiteGramFreeze");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    private static void loop() {
+        final Runnable pong = () -> answeredAt = SystemClock.uptimeMillis();
+        while (true) {
+            try {
+                if (ApplicationLoader.mainInterfacePaused) {
+                    Thread.sleep(2000);
+                    continue;
+                }
+                pingedAt = SystemClock.uptimeMillis();
+                answeredAt = 0;
+                main.post(pong);
+                Thread.sleep(THRESHOLD_MS);
+                if (answeredAt == 0 && !ApplicationLoader.mainInterfacePaused) {
+                    // UI thread is stuck right now: note where, then wait to see how long it lasts.
+                    StackTraceElement[] st = Looper.getMainLooper().getThread().getStackTrace();
+                    while (answeredAt == 0 && SystemClock.uptimeMillis() - pingedAt < 20000) {
+                        Thread.sleep(50);
+                    }
+                    long ms = (answeredAt != 0 ? answeredAt : SystemClock.uptimeMillis()) - pingedAt;
+                    record(st, ms);
+                }
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+
+    private static synchronized void record(StackTraceElement[] st, long ms) {
+        StringBuilder sb = new StringBuilder();
+        String where = null;
+        for (int i = 0; i < st.length && i < 25; i++) {
+            String line = st[i].toString();
+            sb.append("  at ").append(line).append('\n');
+            if (where == null && line.startsWith("org.telegram.")) where = line;
+        }
+        if (where == null) where = st.length > 0 ? st[0].toString() : "?";
+        Entry e = entries.get(where);
+        if (e == null) {
+            if (entries.size() >= MAX_ENTRIES) {
+                String first = entries.keySet().iterator().next();
+                entries.remove(first);
+            }
+            e = new Entry();
+            e.where = where;
+            e.stack = sb.toString();
+            entries.put(where, e);
+        }
+        e.count++;
+        if (ms > e.worstMs) {
+            e.worstMs = ms;
+            e.stack = sb.toString();
+        }
+        e.lastAt = System.currentTimeMillis();
+    }
+
+    public static synchronized int count() {
+        int n = 0;
+        for (Entry e : entries.values()) n += e.count;
+        return n;
+    }
+
+    /** Text for the user to copy and send; worst freezes first. */
+    public static synchronized String report() {
+        ArrayList<Entry> list = new ArrayList<>(entries.values());
+        java.util.Collections.sort(list, (a, b) -> Long.compare(b.worstMs * b.count, a.worstMs * a.count));
+        StringBuilder sb = new StringBuilder();
+        sb.append("LiteGram build ").append(BuildVars.LITEGRAM_BUILD)
+                .append(" / ").append(android.os.Build.MODEL)
+                .append(" / Android ").append(android.os.Build.VERSION.RELEASE).append('\n');
+        if (list.isEmpty()) {
+            sb.append("ماكو تعليق مسجل.\n");
+            return sb.toString();
+        }
+        for (Entry e : list) {
+            sb.append(String.format(Locale.US, "\n#%d x, worst %d ms\n", e.count, e.worstMs)).append(e.stack);
+            if (sb.length() > 12000) break;
+        }
+        return sb.toString();
+    }
+
+    public static synchronized void clear() {
+        entries.clear();
+    }
+}

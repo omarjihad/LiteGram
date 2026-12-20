@@ -309,10 +309,11 @@ public class FileLoadOperation {
             maxDownloadRequestsBig = 4;
         }
         if (LiteGramConfig.fastDownload() && !forceSmallChunk && !isStory) {
-            // LiteGram fast download: biggest part size the server accepts and more parallel parts
-            downloadChunkSizeBig = 1024 * 1024;
-            maxDownloadRequests = 12;
-            maxDownloadRequestsBig = 12;
+            // LiteGram fast download: like Premium (512 KB parts, 8 in flight). Bigger values (1 MB x 12)
+            // filled slow networks and memory, so messages, photos and stickers waited and the app stuttered.
+            downloadChunkSizeBig = 1024 * 512;
+            maxDownloadRequests = 8;
+            maxDownloadRequestsBig = 8;
         }
         if (isStory) {
             // On slow connections the first part of a visible story arrives sooner when parts are small.
@@ -865,7 +866,7 @@ public class FileLoadOperation {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             boolean fast = premium || LiteGramConfig.fastDownload();
             downloadConnectionsCount = fast ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : fast ? 24 : 2) * 1024 * 1024; // LiteGram: more parts in flight
+            int byteBudget = (premium ? 16 : fast ? 8 : 2) * 1024 * 1024; // LiteGram: fast, but light on memory
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }

@@ -2969,6 +2969,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.updateInterfaces)
+            .add(NotificationCenter.liteGramDeletedMarked)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
             .add(NotificationCenter.didLoadSendAsPeers)
@@ -23305,6 +23306,22 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.userIsPremiumBlockedUpadted) {
             if (chatActivityEnterView != null) {
                 chatActivityEnterView.updateSendButtonPaid();
+            }
+        } else if (id == NotificationCenter.liteGramDeletedMarked) {
+            long liteKey = (Long) args[0];
+            ArrayList<Integer> liteIds = (ArrayList<Integer>) args[1];
+            boolean thisChat = liteKey == 0 ? !ChatObject.isChannel(currentChat) : liteKey == dialog_id;
+            if (thisChat && chatListView != null) {
+                for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
+                    View child = chatListView.getChildAt(i);
+                    if (child instanceof ChatMessageCell) {
+                        MessageObject mo = ((ChatMessageCell) child).getMessageObject();
+                        if (mo != null && liteIds.contains(mo.getId())) {
+                            ChatMessageCell cell = (ChatMessageCell) child;
+                            cell.forceResetMessageObject();
+                        }
+                    }
+                }
             }
         } else if (id == NotificationCenter.updateInterfaces) {
             int updateMask = (Integer) args[0];

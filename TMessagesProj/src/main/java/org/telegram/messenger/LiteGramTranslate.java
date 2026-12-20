@@ -23,7 +23,7 @@ public class LiteGramTranslate {
         }
         final String to = req.to_lang == null ? "en" : req.to_lang;
         final ArrayList<TLRPC.TL_textWithEntities> source = new ArrayList<>(req.text);
-        Utilities.globalQueue.postRunnable(() -> {
+        LiteGramNet.run(() -> {
             try {
                 TLRPC.TL_messages_translateResult result = new TLRPC.TL_messages_translateResult();
                 for (TLRPC.TL_textWithEntities t : source) {
