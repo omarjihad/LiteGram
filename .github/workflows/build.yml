@@ -107,6 +107,14 @@ jobs:
           path: out/LiteGram-arm64.apk
           retention-days: 30
 
+      - name: Keep R8 mapping (to read freeze/crash reports)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping-${{ github.run_number }}
+          path: TMessagesProj_App/build/outputs/mapping/afatRelease/mapping.txt
+          retention-days: 90
+          if-no-files-found: warn
+
       - name: Publish release (in-app updates read this)
         if: github.ref == 'refs/heads/master'
         env:
