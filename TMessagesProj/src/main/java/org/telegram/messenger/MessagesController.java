@@ -1449,9 +1449,31 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private DialogFilter sortingDialogFilter;
+    // LiteGram: while sortDialogs() runs, the sort keys (date incl. draft, folder pin) are computed
+    // once per chat instead of on every comparison (2 draft + 2 pin lookups x n log n comparisons
+    // took seconds on low-end phones with many chats).
+    private boolean liteSortCache;
+
+    private long liteSortDate(TLRPC.Dialog d) {
+        if (liteSortCache) return d.liteSortDate;
+        return DialogObject.getLastMessageOrDraftDate(d, getMediaDataController().getDraft(d.id, 0));
+    }
+
+    private int liteSortPin(TLRPC.Dialog d) {
+        if (liteSortCache) return d.liteSortPin;
+        return sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(d.id, Integer.MIN_VALUE);
+    }
+
+    private void liteFillSortPins() {
+        for (int i = 0, n = allDialogs.size(); i < n; i++) {
+            TLRPC.Dialog d = allDialogs.get(i);
+            d.liteSortPin = sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(d.id, Integer.MIN_VALUE);
+        }
+    }
+
     private final Comparator<TLRPC.Dialog> dialogDateComparator = (dialog1, dialog2) -> {
-        int pinnedNum1 = sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(dialog1.id, Integer.MIN_VALUE);
-        int pinnedNum2 = sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(dialog2.id, Integer.MIN_VALUE);
+        int pinnedNum1 = liteSortPin(dialog1);
+        int pinnedNum2 = liteSortPin(dialog2);
         if (dialog1 instanceof TLRPC.TL_dialogFolder && !(dialog2 instanceof TLRPC.TL_dialogFolder)) {
             return -1;
         } else if (!(dialog1 instanceof TLRPC.TL_dialogFolder) && dialog2 instanceof TLRPC.TL_dialogFolder) {
@@ -1469,9 +1491,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
-        MediaDataController mediaDataController = getMediaDataController();
-        long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
-        long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
+        long date1 = liteSortDate(dialog1);
+        long date2 = liteSortDate(dialog2);
         if (date1 < date2) {
             return 1;
         } else if (date1 > date2) {
@@ -1505,9 +1526,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
-        MediaDataController mediaDataController = getMediaDataController();
-        long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
-        long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
+        long date1 = liteSortDate(dialog1);
+        long date2 = liteSortDate(dialog2);
         if (date1 < date2) {
             return 1;
         } else if (date1 > date2) {
@@ -20475,7 +20495,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
 
         if (changed) {
-            sortDialogs(null);
+            scheduleSortDialogs(); // LiteGram: coalesced, see scheduleSortDialogs()
         }
 
         if (updateRating) {
@@ -20731,10 +20751,51 @@ public class MessagesController extends BaseController implements NotificationCe
     }
     
     
+    // ---- LiteGram: one sort per burst of updates ----
+    private boolean liteSortScheduled;
+    private long liteLastSortMs;
+    private long liteLastSortEnd;
+    private final Runnable liteScheduledSort = () -> {
+        liteSortScheduled = false;
+        sortDialogs(null);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    };
+
+    /**
+     * Incoming messages used to re-sort the whole chat list once per chat per update (a channel
+     * catch-up with 30 chats = 30 full sorts in a row). Now they ask for one sort, done right after
+     * the current batch; when sorting is slow on this phone, at most every ~1-2 s.
+     */
+    public void scheduleSortDialogs() {
+        if (liteSortScheduled) return;
+        liteSortScheduled = true;
+        long delay = 0;
+        if (liteLastSortMs > 120) {
+            long wait = Math.min(2000, Math.max(800, liteLastSortMs * 3));
+            delay = Math.max(0, liteLastSortEnd + wait - SystemClock.elapsedRealtime());
+        }
+        AndroidUtilities.runOnUIThread(liteScheduledSort, delay);
+    }
+
     public void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict) {
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
             return;
         }
+        if (liteSortScheduled) {
+            AndroidUtilities.cancelRunOnUIThread(liteScheduledSort);
+            liteSortScheduled = false;
+        }
+        long liteStart = SystemClock.elapsedRealtime();
+        try {
+            sortDialogsInternal(chatsDict);
+        } finally {
+            liteSortCache = false;
+            liteLastSortEnd = SystemClock.elapsedRealtime();
+            liteLastSortMs = liteLastSortEnd - liteStart;
+        }
+    }
+
+    private void sortDialogsInternal(LongSparseArray<TLRPC.Chat> chatsDict) {
         if (LiteGramConfig.unlimitedPins()) {
             for (long did : LiteGramConfig.localPins(currentAccount)) {
                 TLRPC.Dialog d = dialogs_dict.get(did);
@@ -20754,6 +20815,13 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogsForBlock.clear();
         dialogsForward.clear();
         checkCollapsedDialogsInCommunity();
+        // LiteGram: allDialogs is final for this pass now; compute every chat's sort date once.
+        MediaDataController liteMdc = getMediaDataController();
+        for (int i = 0, n = allDialogs.size(); i < n; i++) {
+            TLRPC.Dialog d = allDialogs.get(i);
+            d.liteSortDate = DialogObject.getLastMessageOrDraftDate(d, liteMdc.getDraft(d.id, 0));
+        }
+        liteSortCache = true;
         for (int a = 0; a < dialogsByFolder.size(); a++) {
             ArrayList<TLRPC.Dialog> arrayList = dialogsByFolder.valueAt(a);
             if (arrayList != null) {
@@ -20781,6 +20849,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 dialogsForward.clear();
                 final boolean hidesRead = filterHidesRead(sortingDialogFilter);
                 try {
+                    liteFillSortPins();
                     Collections.sort(allDialogs, dialogDateComparator);
                 } catch (Exception e) {
                     FileLog.e(e);

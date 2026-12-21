@@ -62055,6 +62055,8 @@ public class TLRPC {
     //TL_dialog start
     public static abstract class Dialog extends TLObject {
 
+        public long liteSortDate; // LiteGram: sort key cached for one sortDialogs() pass, never serialized
+        public int liteSortPin;
         public int flags;
         public boolean pinned;
         public boolean unread_mark;
