@@ -115,6 +115,17 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
+      - name: Upload R8 mapping to the r8-mappings prerelease (not seen by in-app updates)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gzip -c TMessagesProj_App/build/outputs/mapping/afatRelease/mapping.txt > mapping-${{ github.run_number }}.txt.gz
+          gh release view r8-mappings --repo "${{ github.repository }}" > /dev/null 2>&1 || \
+            gh release create r8-mappings --repo "${{ github.repository }}" --prerelease --latest=false \
+              --title "R8 mappings" --notes "Name maps for reading LiteGram crash / freeze reports. Not an app release."
+          gh release upload r8-mappings mapping-${{ github.run_number }}.txt.gz --repo "${{ github.repository }}" --clobber
+
       - name: Publish release (in-app updates read this)
         if: github.ref == 'refs/heads/master'
         env:
