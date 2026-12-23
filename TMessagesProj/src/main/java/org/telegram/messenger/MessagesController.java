@@ -12527,8 +12527,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                     allDialogs.add(dialog);
                 }
-                sortDialogs(null);
-                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                scheduleSortDialogs(); // LiteGram: one sort per burst (posts dialogsNeedReload itself)
                 getNotificationsController().processDialogsUpdateRead(dialogsToUpdate);
             });
         });
@@ -19505,8 +19504,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0, size = deletedMessagesFinal.size(); a < size; a++) {
                     long dialogId = deletedMessagesFinal.keyAt(a);
                     ArrayList<Integer> arrayList = deletedMessagesFinal.valueAt(a);
-                    if (arrayList == null) {
-                        continue;
+                    if (arrayList == null || arrayList.isEmpty()) {
+                        continue; // LiteGram: everything was kept (keep deleted messages), nothing to remove
                     }
                     getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, arrayList, -dialogId, false);
                     if (dialogId == 0) {
@@ -19625,6 +19624,11 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int a = 0, size = deletedMessages.size(); a < size; a++) {
                 long key = deletedMessages.keyAt(a);
                 ArrayList<Integer> arrayList = deletedMessages.valueAt(a);
+                if (arrayList == null || arrayList.isEmpty()) {
+                    // LiteGram: all of them were kept. Skipping this avoids reloading the chat from the
+                    // database and re-sorting the whole chat list on every delete in busy groups.
+                    continue;
+                }
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0);
                     getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, arrayList, dialogIds);

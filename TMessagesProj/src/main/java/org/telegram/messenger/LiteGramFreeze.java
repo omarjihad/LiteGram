@@ -25,6 +25,7 @@ public class LiteGramFreeze {
         int count;
         long worstMs;
         long lastAt;
+        String mem;
     }
 
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -95,6 +96,7 @@ public class LiteGramFreeze {
         if (ms > e.worstMs) {
             e.worstMs = ms;
             e.stack = sb.toString();
+            e.mem = memText();
         }
         e.lastAt = System.currentTimeMillis();
     }
@@ -112,16 +114,24 @@ public class LiteGramFreeze {
         StringBuilder sb = new StringBuilder();
         sb.append("LiteGram build ").append(BuildVars.LITEGRAM_BUILD)
                 .append(" / ").append(android.os.Build.MODEL)
-                .append(" / Android ").append(android.os.Build.VERSION.RELEASE).append('\n');
+                .append(" / Android ").append(android.os.Build.VERSION.RELEASE)
+                .append(" / now ").append(memText()).append('\n');
         if (list.isEmpty()) {
             sb.append("ماكو تعليق مسجل.\n");
             return sb.toString();
         }
         for (Entry e : list) {
-            sb.append(String.format(Locale.US, "\n#%d x, worst %d ms\n", e.count, e.worstMs)).append(e.stack);
+            sb.append(String.format(Locale.US, "\n#%d x, worst %d ms%s\n", e.count, e.worstMs, e.mem != null ? "  (" + e.mem + ")" : "")).append(e.stack);
             if (sb.length() > 12000) break;
         }
         return sb.toString();
+    }
+
+    /** Java heap in use / heap limit, e.g. "mem 240/256 MB" (near the limit = garbage collection freezes). */
+    private static String memText() {
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+        return "mem " + used + "/" + (rt.maxMemory() / (1024 * 1024)) + " MB";
     }
 
     public static synchronized void clear() {

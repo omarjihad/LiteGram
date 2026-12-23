@@ -228,10 +228,17 @@ public class LiteGramConfig {
                 added.add(key);
             }
         }
+        if (ownDeleted.size() > 5000) ownDeleted.clear();
         if (!added.isEmpty()) {
+            final boolean trim = deleted.size() > LiteGramStore.MAX_DELETED + 10000;
             LiteGramStore.queue.postRunnable(() -> {
                 try {
                     LiteGramStore.get().addDeleted(added);
+                    if (trim) {
+                        // keep memory bounded: reload only the newest marks
+                        java.util.HashSet<String> newest = LiteGramStore.get().loadDeleted();
+                        deleted.retainAll(newest);
+                    }
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }

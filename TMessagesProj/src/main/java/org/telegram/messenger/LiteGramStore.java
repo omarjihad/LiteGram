@@ -53,9 +53,19 @@ public class LiteGramStore extends SQLiteOpenHelper {
         }
     }
 
+    /** Newest marks kept in memory (and in the file); older ones are dropped. */
+    public static final int MAX_DELETED = 30000;
+
     public java.util.HashSet<String> loadDeleted() {
         java.util.HashSet<String> out = new java.util.HashSet<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT k FROM deleted", null)) {
+        try {
+            // LiteGram: the list used to grow forever and all of it lived in memory (tens of MB
+            // after a while in busy groups), so the phone ran short of memory and froze.
+            getWritableDatabase().execSQL("DELETE FROM deleted WHERE rowid NOT IN (SELECT rowid FROM deleted ORDER BY rowid DESC LIMIT " + MAX_DELETED + ")");
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT k FROM deleted ORDER BY rowid DESC LIMIT " + MAX_DELETED, null)) {
             while (c.moveToNext()) out.add(c.getString(0));
         }
         return out;
