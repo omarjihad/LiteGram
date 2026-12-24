@@ -43,10 +43,32 @@ public class LiteGramFreeze {
         t.start();
     }
 
+    private static long lastTrimAt;
+    private static int trims;
+
+    /** Memory almost full: the phone spends its time collecting garbage and the app freezes.
+     *  Drop the image caches (they reload from disk when needed). */
+    private static void checkMemory() {
+        Runtime rt = Runtime.getRuntime();
+        long used = rt.totalMemory() - rt.freeMemory();
+        long now = SystemClock.uptimeMillis();
+        if (used > rt.maxMemory() * 0.85 && now - lastTrimAt > 30000) {
+            lastTrimAt = now;
+            trims++;
+            main.post(() -> {
+                try {
+                    ImageLoader.getInstance().clearMemory();
+                } catch (Throwable ignore) {
+                }
+            });
+        }
+    }
+
     private static void loop() {
         final Runnable pong = () -> answeredAt = SystemClock.uptimeMillis();
         while (true) {
             try {
+                checkMemory();
                 if (ApplicationLoader.mainInterfacePaused) {
                     Thread.sleep(2000);
                     continue;
@@ -115,7 +137,8 @@ public class LiteGramFreeze {
         sb.append("LiteGram build ").append(BuildVars.LITEGRAM_BUILD)
                 .append(" / ").append(android.os.Build.MODEL)
                 .append(" / Android ").append(android.os.Build.VERSION.RELEASE)
-                .append(" / now ").append(memText()).append('\n');
+                .append(" / now ").append(memText()).append(" / trims ").append(trims).append('\n');
+        sb.append(memDetails());
         if (list.isEmpty()) {
             sb.append("ماكو تعليق مسجل.\n");
             return sb.toString();
@@ -132,6 +155,43 @@ public class LiteGramFreeze {
         Runtime rt = Runtime.getRuntime();
         long used = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
         return "mem " + used + "/" + (rt.maxMemory() / (1024 * 1024)) + " MB";
+    }
+
+    /** What is holding the memory: per account caches, image cache, open screens. */
+    private static String memDetails() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (!UserConfig.isValidAccount(a)) continue;
+                sb.append("acc").append(a).append(": ").append(MessagesController.getInstance(a).liteMemStats()).append('\n');
+            }
+        } catch (Throwable e) {
+            sb.append("acc: ?\n");
+        }
+        try {
+            sb.append("images: ").append(ImageLoader.getInstance().liteMemStats()).append('\n');
+        } catch (Throwable ignore) {
+        }
+        try {
+            org.telegram.ui.LaunchActivity la = org.telegram.ui.LaunchActivity.instance;
+            if (la != null && la.getActionBarLayout() != null) {
+                java.util.List<org.telegram.ui.ActionBar.BaseFragment> st = la.getActionBarLayout().getFragmentStack();
+                LinkedHashMap<String, Integer> byName = new LinkedHashMap<>();
+                for (org.telegram.ui.ActionBar.BaseFragment f : st) {
+                    String n = f.getClass().getName();
+                    n = n.substring(n.lastIndexOf('.') + 1);
+                    Integer c = byName.get(n);
+                    byName.put(n, c == null ? 1 : c + 1);
+                }
+                sb.append("screens ").append(st.size()).append(": ").append(byName).append('\n');
+            }
+        } catch (Throwable ignore) {
+        }
+        try {
+            sb.append("threads ").append(Thread.activeCount()).append('\n');
+        } catch (Throwable ignore) {
+        }
+        return sb.toString();
     }
 
     public static synchronized void clear() {

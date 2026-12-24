@@ -2828,6 +2828,12 @@ public class ImageLoader {
         }
     }
 
+    /** LiteGram freeze report: image cache use / limit in MB. */
+    public String liteMemStats() {
+        return (memCache.size() + smallImagesMemCache.size()) / (1024 * 1024) + "/" + (memCache.maxSize() + smallImagesMemCache.maxSize()) / (1024 * 1024)
+                + " MB, lottie " + lottieMemCache.size() / (1024 * 1024) + " MB";
+    }
+
     public void clearMemory() {
         smallImagesMemCache.evictAll();
         memCache.evictAll();

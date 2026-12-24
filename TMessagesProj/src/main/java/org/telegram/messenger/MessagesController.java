@@ -182,6 +182,13 @@ public class MessagesController extends BaseController implements NotificationCe
     public ConcurrentHashMap<Long, Integer> dialogs_read_outbox_max = new ConcurrentHashMap<>(100, 1.0f, 2);
     public LongSparseArray<TLRPC.Dialog> dialogs_dict = new LongSparseArray<>();
     public LongSparseArray<ArrayList<MessageObject>> dialogMessage = new LongSparseArray<>();
+
+    /** LiteGram freeze report: how much this account keeps in memory. */
+    public String liteMemStats() {
+        return "users " + users.size() + ", chats " + chats.size() + ", dialogs " + allDialogs.size()
+                + ", dialogMsgs " + dialogMessage.size() + "/" + dialogMessagesByIds.size()
+                + ", filters " + dialogFilters.size();
+    }
     public LongSparseArray<MessageObject> dialogMessagesByRandomIds = new LongSparseArray<>();
     public LongSparseIntArray deletedHistory = new LongSparseIntArray();
     public SparseArray<MessageObject> dialogMessagesByIds = new SparseArray<>();
