@@ -152,6 +152,23 @@ public class LiteGramSettingsActivity extends BaseFragment {
         });
         list.addView(freeze, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         info(context, "التطبيق يسجل لحاله وين يعلك (أكثر من نص ثانية). انسخ التقرير ودزه حتى نعرف السبب بالضبط.");
+        TextCheckCell heap = new TextCheckCell(context);
+        heap.setBackground(Theme.getSelectorDrawable(true));
+        heap.setTextAndValueAndCheck("تحليل الذاكرة", "يفحص شنو مالي ذاكرة التطبيق ويضيفه للتقرير (يوكف التطبيق دقيقة تقريباً)", false, true, false);
+        heap.getCheckBox().setVisibility(View.GONE);
+        heap.setOnClickListener(v -> {
+            if (org.telegram.messenger.LiteGramHeap.isBusy()) {
+                android.widget.Toast.makeText(context, "بعده يحلل، انتظر", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            android.widget.Toast.makeText(context, "بدأ التحليل، لا تطلع من التطبيق لحد ما يخلص", android.widget.Toast.LENGTH_LONG).show();
+            org.telegram.messenger.LiteGramHeap.run(text -> {
+                String report = org.telegram.messenger.LiteGramFreeze.report();
+                org.telegram.messenger.AndroidUtilities.addToClipboard(report);
+                android.widget.Toast.makeText(context, "خلص التحليل وانتسخ التقرير، دزه بالمحادثة", android.widget.Toast.LENGTH_LONG).show();
+            });
+        });
+        list.addView(heap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         info(context, "LiteGram — مبني على Telegram for Android");
 
         fragmentView = root;

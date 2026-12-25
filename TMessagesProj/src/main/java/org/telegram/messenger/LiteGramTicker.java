@@ -253,15 +253,20 @@ public class LiteGramTicker {
         return Math.max(min, Math.min(max, v));
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger alive = new java.util.concurrent.atomic.AtomicInteger();
+
     private void fetch() {
         long now = System.currentTimeMillis();
+        if (alive.get() >= 2) return; // old requests still hanging (bad network): don't pile up threads
         if (requestInFlight && now - requestStartedAt < REQUEST_TIMEOUT_MS) return;
         if (paused()) return;
         // A request that never came back (DNS can block for minutes) no longer freezes the price.
         requestInFlight = true;
         requestStartedAt = now;
         final int generation = ++requestGeneration;
+        alive.incrementAndGet();
         Thread t = new Thread(() -> {
+            try {
             double[] result = null;
             int start = sourceIndex;
             for (int i = 0; i < SOURCES.length && result == null; i++) {
@@ -287,6 +292,9 @@ public class LiteGramTicker {
                     FileLog.e(e);
                 }
             });
+            } finally {
+                alive.decrementAndGet();
+            }
         }, "LiteGramTicker");
         t.setDaemon(true);
         t.start();

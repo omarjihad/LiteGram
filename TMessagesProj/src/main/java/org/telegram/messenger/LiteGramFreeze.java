@@ -139,6 +139,8 @@ public class LiteGramFreeze {
                 .append(" / Android ").append(android.os.Build.VERSION.RELEASE)
                 .append(" / now ").append(memText()).append(" / trims ").append(trims).append('\n');
         sb.append(memDetails());
+        String heap = LiteGramHeap.lastResult;
+        if (heap != null) sb.append("\n").append(heap);
         if (list.isEmpty()) {
             sb.append("ماكو تعليق مسجل.\n");
             return sb.toString();
@@ -188,7 +190,18 @@ public class LiteGramFreeze {
         } catch (Throwable ignore) {
         }
         try {
-            sb.append("threads ").append(Thread.activeCount()).append('\n');
+            java.util.Map<Thread, StackTraceElement[]> all = Thread.getAllStackTraces();
+            java.util.TreeMap<String, Integer> groups = new java.util.TreeMap<>();
+            for (Thread t : all.keySet()) {
+                String n = t.getName().replaceAll("[0-9#\\-_ ]+$", "").replaceAll("[0-9]+", "N");
+                Integer c = groups.get(n);
+                groups.put(n, c == null ? 1 : c + 1);
+            }
+            sb.append("threads ").append(all.size()).append(": ");
+            for (java.util.Map.Entry<String, Integer> e : groups.entrySet()) {
+                if (e.getValue() > 1) sb.append(e.getKey()).append('×').append(e.getValue()).append(", ");
+            }
+            sb.append('\n');
         } catch (Throwable ignore) {
         }
         return sb.toString();
