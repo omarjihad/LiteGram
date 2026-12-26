@@ -647,9 +647,18 @@ public class NativeByteBuffer extends AbstractSerializedData {
         return 0;
     }
 
+    /** LiteGram: most wrappers a thread keeps for reuse. */
+    private static final int MAX_POOLED = 64;
+
     public void reuse() {
         if (address != 0) {
-            addressWrappers.get().add(this);
+            // LiteGram: buffers are often wrapped on one thread and given back on another (or by the
+            // finalizer), so the other thread's pool grew forever: millions of objects, the memory
+            // filled up and the whole app froze. Keep each pool small.
+            LinkedList<NativeByteBuffer> queue = addressWrappers.get();
+            if (queue.size() < MAX_POOLED) {
+                queue.add(this);
+            }
             reused = true;
             native_reuse(address);
         }
@@ -662,8 +671,10 @@ public class NativeByteBuffer extends AbstractSerializedData {
 
     @Override
     protected void finalize() throws Throwable {
-        if (!reused) {
-            reuse();
+        if (!reused && address != 0) {
+            // free the native buffer only; never pool an object that is being collected
+            reused = true;
+            native_reuse(address);
         }
         super.finalize();
     }
